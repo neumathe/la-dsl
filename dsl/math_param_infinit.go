@@ -283,7 +283,7 @@ func RrefRat(M *MatrixInt) [][]*big.Rat {
 			continue
 		}
 		if pivotRow != row {
-			mat[pivotRow], mat[row] = mat[pivotRow], mat[row]
+			mat[pivotRow], mat[row] = mat[row], mat[pivotRow]
 		}
 		pv := new(big.Rat).Set(mat[row][col])
 		for j := col; j < c; j++ {
@@ -332,7 +332,7 @@ func RrefRatSafe(M *MatrixInt) ([][]*big.Rat, error) {
 			continue
 		}
 		if pivotRow != row {
-			mat[pivotRow], mat[row] = mat[pivotRow], mat[row]
+			mat[pivotRow], mat[row] = mat[row], mat[pivotRow]
 		}
 		pv := new(big.Rat).Set(mat[row][col])
 		if pv.Sign() == 0 {

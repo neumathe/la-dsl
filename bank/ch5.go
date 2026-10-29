@@ -142,7 +142,8 @@ func buildChapter5_3() dsl.Problem {
 			`已知三阶矩阵 $A$ 的三个特征值分别为 {{eig_text}}，则 $A^*$ 的三个特征值及 $\det(A^2+6A-2E)$（前三空顺序任意，共 4 空）：%s`,
 			joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
-			"A": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "diagonal_distinct", "min": -6, "max": 6}},
+			// 与原题一致：只给特征值；范围收窄并约束 |∏f(λ_i)|≤1000（原题 2660 已超标）。
+			"A": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "ch56_diag_f_bounded", "min": -7, "max": 3, "b": 6, "c": -2, "prod_max": 1000}},
 		},
 		Derived: map[string]string{
 			"eig_text": "eigenval_list_text(A)",
@@ -159,18 +160,18 @@ func buildChapter5_3() dsl.Problem {
 			{ID: ids[3], Expr: "d4", Layout: dsl.LayoutVectorComponent("det", 1, "\\det(A^2+6A-2I)")},
 		}},
 		Meta: map[string]interface{}{
-			"solution_zh": `**解题思路：** 利用特征值的函数性质——若 $\lambda$ 是 $A$ 的特征值，则 $f(\lambda)$ 是 $f(A)$ 的特征值。
+			"solution_zh": `**解题思路：** 不需要求出 $A$。若 $\lambda$ 是 $A$ 的特征值，则 $f(\lambda)$ 是 $f(A)$ 的特征值；$A^*=|A|A^{-1}$ 的特征值为 $\dfrac{|A|}{\lambda_i}$，即另外两个特征值之积；$|f(A)|$ 等于 $f(\lambda_i)$ 之积。
 
-**步骤 1：** 矩阵 $A = {{A}}$ 为对角矩阵，三个特征值即为对角元：$\lambda_1 = {{expr:mget(A,1,1)}},\lambda_2 = {{expr:mget(A,2,2)}},\lambda_3 = {{expr:mget(A,3,3)}}$。
+**步骤 1：** 三个特征值 $\lambda_1={{expr:mget(A,1,1)}},\ \lambda_2={{expr:mget(A,2,2)}},\ \lambda_3={{expr:mget(A,3,3)}}$，故 $|A|=\lambda_1\lambda_2\lambda_3={{expr:det(A)}}$。
 
-**步骤 2：** 计算 $\det(A) = \lambda_1 \cdot \lambda_2 \cdot \lambda_3 = {{expr:det(A)}}$。由伴随矩阵公式 $A^* = \det(A) \cdot A^{-1}$，$A^*$ 的特征值为 $\mu_i = \dfrac{\det(A)}{\lambda_i}$：
-$$\mu_1 = \frac{ {{expr:det(A)}} }{ {{expr:mget(A,1,1)}} } = {{expr:diag_adj(A,1)}},\quad \mu_2 = \frac{ {{expr:det(A)}} }{ {{expr:mget(A,2,2)}} } = {{expr:diag_adj(A,2)}},\quad \mu_3 = \frac{ {{expr:det(A)}} }{ {{expr:mget(A,3,3)}} } = {{expr:diag_adj(A,3)}}$$
+**步骤 2：** $A^*$ 的特征值 $\mu_i=\dfrac{|A|}{\lambda_i}$：
+$$\mu_1=\lambda_2\lambda_3={{expr:diag_adj(A,1)}},\quad \mu_2=\lambda_1\lambda_3={{expr:diag_adj(A,2)}},\quad \mu_3=\lambda_1\lambda_2={{expr:diag_adj(A,3)}}$$
 
-**步骤 3：** 对于多项式 $f(A) = A^2+6A-2E$，若 $\lambda_i$ 是 $A$ 的特征值，则 $f(\lambda_i) = \lambda_i^2+6\lambda_i-2$ 是 $f(A)$ 的特征值。分别计算：
-$$f(\lambda_1) = ({{expr:mget(A,1,1)}})^2 + 6\cdot({{expr:mget(A,1,1)}}) - 2,\quad f(\lambda_2) = ({{expr:mget(A,2,2)}})^2 + 6\cdot({{expr:mget(A,2,2)}}) - 2,\quad f(\lambda_3) = ({{expr:mget(A,3,3)}})^2 + 6\cdot({{expr:mget(A,3,3)}}) - 2$$
-$$\det(A^2+6A-2E) = f(\lambda_1)\cdot f(\lambda_2)\cdot f(\lambda_3) = {{expr:det_quad_shift_diag(A,6,-2)}}$$
+**步骤 3：** 令 $f(\lambda)=\lambda^2+6\lambda-2$，则 $A^2+6A-2E=f(A)$ 的特征值为 $f(\lambda_i)$：
+$$f({{expr:mget(A,1,1)}})={{expr:ch56_poly2(A,1,6,-2)}},\quad f({{expr:mget(A,2,2)}})={{expr:ch56_poly2(A,2,6,-2)}},\quad f({{expr:mget(A,3,3)}})={{expr:ch56_poly2(A,3,6,-2)}}$$
+$$|A^2+6A-2E|=f(\lambda_1)f(\lambda_2)f(\lambda_3)={{expr:det_quad_shift_diag(A,6,-2)}}$$
 
-**步骤 4：** 综上，$A^*$ 的三个特征值为 {{expr:diag_adj(A,1)}}, {{expr:diag_adj(A,2)}}, {{expr:diag_adj(A,3)}}（顺序任意），$\det(A^2+6A-2E) = {{expr:det_quad_shift_diag(A,6,-2)}}$。`,
+**答案：** $A^*$ 的特征值为 {{expr:diag_adj(A,1)}}, {{expr:diag_adj(A,2)}}, {{expr:diag_adj(A,3)}}（顺序任意），$|A^2+6A-2E|={{expr:det_quad_shift_diag(A,6,-2)}}$。`,
 		},
 	}
 }
@@ -327,34 +328,27 @@ func buildChapter5_8() dsl.Problem {
 		ID:      ProblemID(k),
 		Version: "bank-v1",
 		Title: fmt.Sprintf(
-			`设对称阵 $S={{S}}$，求正交矩阵 $Q$ 使 $Q^{-1}SQ$ 为对角阵。填写三个特征值、三个特征向量 $\alpha_1,\alpha_2,\alpha_3$ 各分量、$Q$ 的 9 个元素（按行自上而下、从左到右），以及 $Q^{-1}SQ$ 对角元（特征值与对应特征向量的顺序可任意对应；每个特征向量/Q 每一列允许整体乘以非零整数不影响判分）：%s`,
+			`设对称阵 $S={{S}}$，求正交矩阵 $Q$ 使 $Q^{-1}SQ$ 为对角阵。填写三个特征值（由小到大）、三个特征向量 $\alpha_1,\alpha_2,\alpha_3$ 各分量、$Q$ 的 9 个元素（按行自上而下、从左到右），以及 $Q^{-1}SQ$ 对角元（特征向量与特征值按顺序对应，重特征值对应的特征向量须线性无关；每个特征向量/Q 每一列允许整体乘以非零数不影响判分）：%s`,
 			joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
-			"S": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "symmetric_eigen_reverse_3x3", "lambda_min": -5, "lambda_max": 5, "max_entry": 12}},
+			// 与原题一致：S=aE+k·vvᵀ，有二重特征值，需在特征空间内做 Schmidt 正交化。
+			"S": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "ch56_sym_nice_eigen", "mode": "repeated", "lambda_min": -6, "lambda_max": 6, "vec_max": 2, "norm_max": 9, "max_entry": 15}},
 		},
 		Render: map[string]string{"S": "S"},
 		Answer: dsl.AnswerSchema{FieldDefs: fds},
 		Meta: map[string]interface{}{
-			"solution_zh": `**解题思路：** 实对称矩阵必可正交相似对角化。先求特征值，再求特征向量并单位化得到正交矩阵 $Q$，最后验证 $Q^{-1}SQ = \Lambda$。
+			"solution_zh": `**解题思路：** 观察 $S-({{expr:ch56_meta(rep_a)}})E$ 的各行成比例（秩为 1），可直接看出 $\lambda={{expr:ch56_meta(rep_a)}}$ 是二重特征值，再由迹求第三个特征值。重特征值对应的两个特征向量需做 Schmidt 正交化，不同特征值的特征向量自动正交。
 
-**步骤 1：** 求特征值。解特征方程 $|\lambda E - S| = 0$，代入 $S = {{S}}$ 得：
-$$|\lambda E - S| = \begin{vmatrix} \lambda-({{expr:mget(S,1,1)}}) & -({{expr:mget(S,1,2)}}) & -({{expr:mget(S,1,3)}}) \\ -({{expr:mget(S,2,1)}}) & \lambda-({{expr:mget(S,2,2)}}) & -({{expr:mget(S,2,3)}}) \\ -({{expr:mget(S,3,1)}}) & -({{expr:mget(S,3,2)}}) & \lambda-({{expr:mget(S,3,3)}}) \end{vmatrix} = 0$$
-解得三个特征值：
-$$\lambda_1 = {{expr:sym_eigenval(S,1)}},\quad \lambda_2 = {{expr:sym_eigenval(S,2)}},\quad \lambda_3 = {{expr:sym_eigenval(S,3)}}$$
+**步骤 1（求特征值）：** $S-({{expr:ch56_meta(rep_a)}})E=\begin{pmatrix}{{expr:ch56_mat(SmaE,1,1)}}&{{expr:ch56_mat(SmaE,1,2)}}&{{expr:ch56_mat(SmaE,1,3)}}\\{{expr:ch56_mat(SmaE,2,1)}}&{{expr:ch56_mat(SmaE,2,2)}}&{{expr:ch56_mat(SmaE,2,3)}}\\{{expr:ch56_mat(SmaE,3,1)}}&{{expr:ch56_mat(SmaE,3,2)}}&{{expr:ch56_mat(SmaE,3,3)}}\end{pmatrix}$，各行都是 ${{expr:ch56_meta(v)}}$ 的倍数，秩为 1，故 $\lambda={{expr:ch56_meta(rep_a)}}$ 至少是二重特征值。由 $\operatorname{tr}S={{expr:ch56_meta(trS)}}=2\times({{expr:ch56_meta(rep_a)}})+\lambda'$ 得另一特征值 $\lambda'={{expr:ch56_meta(rep_b)}}$。由小到大：$\lambda_1={{expr:sym_eigenval(S,1)}},\ \lambda_2={{expr:sym_eigenval(S,2)}},\ \lambda_3={{expr:sym_eigenval(S,3)}}$。
 
-**步骤 2：** 对每个特征值 $\lambda_i$，解 $(\lambda_i E - S)x = 0$ 得特征向量 $\alpha_i$。
+**步骤 2（二重特征值的特征向量）：** $(S-({{expr:ch56_meta(rep_a)}})E)x=0$ 只剩一个方程，其解空间是与 ${{expr:ch56_meta(v)}}$ 正交的平面。任取两个线性无关解 $\xi_1,\xi_2$，再做 Schmidt 正交化：$\eta_1=\xi_1$，$\eta_2=\xi_2-\dfrac{\langle\xi_2,\eta_1\rangle}{\langle\eta_1,\eta_1\rangle}\eta_1$。
 
-当 $\lambda_1 = {{expr:sym_eigenval(S,1)}}$ 时，解 $(\lambda_1 E - S)x = 0$ 得 $\alpha_1 = ({{expr:sym_eigenvec_comp(S,1,1)}},{{expr:sym_eigenvec_comp(S,1,2)}},{{expr:sym_eigenvec_comp(S,1,3)}})^T$。
+**步骤 3（单特征值的特征向量）：** 属于 ${{expr:ch56_meta(rep_b)}}$ 的特征向量与上述平面正交，可取 ${{expr:ch56_meta(v)}}$。
 
-当 $\lambda_2 = {{expr:sym_eigenval(S,2)}}$ 时，解 $(\lambda_2 E - S)x = 0$ 得 $\alpha_2 = ({{expr:sym_eigenvec_comp(S,2,1)}},{{expr:sym_eigenvec_comp(S,2,2)}},{{expr:sym_eigenvec_comp(S,2,3)}})^T$。
+按特征值由小到大排列，一组正交特征向量为：
+$p_1=({{expr:sym_eigenvec_comp(S,1,1)}},{{expr:sym_eigenvec_comp(S,1,2)}},{{expr:sym_eigenvec_comp(S,1,3)}})^T$，$p_2=({{expr:sym_eigenvec_comp(S,2,1)}},{{expr:sym_eigenvec_comp(S,2,2)}},{{expr:sym_eigenvec_comp(S,2,3)}})^T$，$p_3=({{expr:sym_eigenvec_comp(S,3,1)}},{{expr:sym_eigenvec_comp(S,3,2)}},{{expr:sym_eigenvec_comp(S,3,3)}})^T$。
 
-当 $\lambda_3 = {{expr:sym_eigenval(S,3)}}$ 时，解 $(\lambda_3 E - S)x = 0$ 得 $\alpha_3 = ({{expr:sym_eigenvec_comp(S,3,1)}},{{expr:sym_eigenvec_comp(S,3,2)}},{{expr:sym_eigenvec_comp(S,3,3)}})^T$。
-
-**步骤 3：** 单位化。由于 $S$ 为实对称矩阵，不同特征值对应的特征向量天然正交。将每个 $\alpha_i$ 单位化得 $q_i = \dfrac{\alpha_i}{\|\alpha_i\|}$。
-
-**步骤 4：** 构造正交矩阵 $Q = (q_1, q_2, q_3)$，即 $Q$ 的第 $i$ 列为单位化后的第 $i$ 个特征向量。$Q$ 的 9 个元素按行自上而下、从左到右依次填写。
-
-**步骤 5：** 对角阵 $\Lambda = Q^{-1}SQ = \operatorname{diag}(\lambda_1,\lambda_2,\lambda_3)$，对角元依次为 {{expr:sym_eigenval(S,1)}}, {{expr:sym_eigenval(S,2)}}, {{expr:sym_eigenval(S,3)}}（与特征向量顺序对应）。`,
+**步骤 4：** 将 $p_1,p_2,p_3$ 单位化后作为列得到正交矩阵 $Q$（各列也可按整数倍填写），$Q^{-1}SQ=\operatorname{diag}({{expr:sym_eigenval(S,1)}},{{expr:sym_eigenval(S,2)}},{{expr:sym_eigenval(S,3)}})$。`,
 		},
 	}
 }
@@ -379,7 +373,8 @@ func buildChapter5_6() dsl.Problem {
 			`设 $M={{M}}$ 可逆，三列依次为 $\alpha_1,\alpha_2,\alpha_3$。求满足 $A\alpha_k=\alpha_1(k=1,2,3)$ 的矩阵 $A$：%s`,
 			joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
-			"M": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "upper_unit", "min": -4, "max": 4}},
+			// 与原题一致：M 为一般的 det=±1 整数阵（非三角），α1 至少两个非零分量。
+			"M": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "ch56_unimodular", "v_max": 9}},
 		},
 		Derived: map[string]string{
 			"0Minv": "inv(M)",
@@ -411,31 +406,27 @@ $$A = {{A}} = \begin{bmatrix} {{expr:mget(A,1,1)}} & {{expr:mget(A,1,2)}} & {{ex
 func buildChapter5_7() dsl.Problem {
 	k := "Chapter5_7"
 	ids := BlankIDs(k, 12)
-	fds := make([]dsl.AnswerFieldDef, 0, 12)
-	// 3 eigenvalues (顺序任意；与 Q 的 9 个元素成 eigen_pair)
-	for i := 1; i <= 3; i++ {
-		fds = append(fds, dsl.AnswerFieldDef{
-			ID:     ids[i-1],
-			Expr:   fmt.Sprintf("sym_eigenval(S,%d)", i),
-			Layout: dsl.LayoutVectorComponent("lambda", i, "特征值"),
-			Judge: &dsl.AnswerJudgeSpec{
-				Kind: "eigen_pair", EigenGroup: "E", EigenRole: "lambda",
-				EigenColumn: i, MatrixVar: "S",
-			},
-		})
+	// 与原题一致：A 与 Λ=diag(a,b,z) 相似，挖去 A21=x、A23=y，z 由迹求出（恰等于 a，二重特征值），
+	// x,y 由 R(A-aE)=1 求出；最后求 P。P 不唯一：第 1、3 列为 a 的特征子空间（2 维）的任一组基
+	// （非零、线性无关，用 span_vectors 判），第 2 列为 b 的特征向量（非零倍数，用 rational_line 判）。
+	fds := []dsl.AnswerFieldDef{
+		{ID: ids[0], Expr: "mget(A,2,1)"},
+		{ID: ids[1], Expr: "mget(A,2,3)"},
+		{ID: ids[2], Expr: "ch56_meta(a)"},
 	}
-	// Q 的 9 个元素（按行 i、列 j 展开）：Q_ij = sym_eigenvec_comp(S, j, i)
 	for row := 1; row <= 3; row++ {
 		for col := 1; col <= 3; col++ {
-			idx := 3 + (row-1)*3 + col
+			var jd *dsl.AnswerJudgeSpec
+			if col == 2 {
+				jd = &dsl.AnswerJudgeSpec{Kind: "rational_line", LineGroup: "p2"}
+			} else {
+				jd = &dsl.AnswerJudgeSpec{Kind: "span_vectors", SpanGroup: "p13", SpanVector: col}
+			}
 			fds = append(fds, dsl.AnswerFieldDef{
-				ID:     ids[idx-1],
-				Expr:   fmt.Sprintf("sym_eigenvec_comp(S,%d,%d)", col, row),
-				Layout: dsl.LayoutMatrixCell("Q", row, col, 3, 3, "Q"),
-				Judge: &dsl.AnswerJudgeSpec{
-					Kind: "eigen_pair", EigenGroup: "E", EigenRole: "vec",
-					EigenColumn: col, EigenComponent: row, MatrixVar: "S",
-				},
+				ID:     ids[2+(row-1)*3+col],
+				Expr:   fmt.Sprintf("ch56_mat(P,%d,%d)", row, col),
+				Layout: dsl.LayoutMatrixCell("P", row, col, 3, 3, "P"),
+				Judge:  jd,
 			})
 		}
 	}
@@ -443,32 +434,32 @@ func buildChapter5_7() dsl.Problem {
 		ID:      ProblemID(k),
 		Version: "bank-v1",
 		Title: fmt.Sprintf(
-			`设对称阵 $S={{S}}$，求正交矩阵 $Q$ 使 $Q^{-1}SQ=\Lambda$（对角阵），填写三个特征值及 $Q$ 的 9 个元素（按行自上而下、从左到右；特征值与 $Q$ 的列顺序可任意对应，每一列允许整体乘以非零整数不影响判分）：%s`,
+			`设矩阵 $A={{mA}}$ 与矩阵 $\Lambda={{mL}}$ 相似，依次填写 $x$、$y$、$z$，以及满足 $P^{-1}AP=\Lambda$ 的矩阵 $P$ 的 9 个元素（按行自上而下、从左到右；$P$ 不唯一，每一列需为对应特征值的特征向量）：%s`,
 			joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
-			"S": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "symmetric_eigen_reverse_3x3", "lambda_min": -5, "lambda_max": 5, "max_entry": 12}},
+			"A": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "ch56_similar_repeated", "lambda_min": -5, "lambda_max": 5, "p_max": 3, "max_entry": 25}},
 		},
-		Render: map[string]string{"S": "S"},
+		Derived: map[string]string{
+			"mA": "ch56_meta(masked_A)",
+			"mL": "ch56_meta(masked_L)",
+		},
+		Render: map[string]string{"mA": "mA", "mL": "mL"},
 		Answer: dsl.AnswerSchema{FieldDefs: fds},
 		Meta: map[string]interface{}{
-			"solution_zh": `**解题思路：** 对称矩阵可正交相似对角化。先求特征值和特征向量，将特征向量单位化后构成正交矩阵 $Q$。
+			"solution_zh": `**解题思路：** 相似矩阵有相同的迹和特征值。先由迹求 $z$；$z$ 与 $\Lambda$ 的第一个对角元相同，说明 ${{expr:ch56_meta(a)}}$ 是二重特征值，而 $A$ 可对角化，故 $R(A-({{expr:ch56_meta(a)}})E)=1$，由此求 $x,y$；最后分别解齐次方程组得 $P$ 的各列。
 
-**步骤 1：** 求特征值。解特征方程 $|\lambda E - S| = 0$，代入 $S = {{S}}$ 得：
-$$|\lambda E - S| = \begin{vmatrix} \lambda-({{expr:mget(S,1,1)}}) & -({{expr:mget(S,1,2)}}) & -({{expr:mget(S,1,3)}}) \\ -({{expr:mget(S,2,1)}}) & \lambda-({{expr:mget(S,2,2)}}) & -({{expr:mget(S,2,3)}}) \\ -({{expr:mget(S,3,1)}}) & -({{expr:mget(S,3,2)}}) & \lambda-({{expr:mget(S,3,3)}}) \end{vmatrix} = 0$$
-展开为关于 $\lambda$ 的三次方程，解得三个特征值：
-$$\lambda_1 = {{expr:sym_eigenval(S,1)}},\quad \lambda_2 = {{expr:sym_eigenval(S,2)}},\quad \lambda_3 = {{expr:sym_eigenval(S,3)}}$$
+**步骤 1（由迹求 $z$）：** $x,y$ 不在对角线上，$\operatorname{tr}A={{expr:mget(A,1,1)}}+({{expr:mget(A,2,2)}})+({{expr:mget(A,3,3)}})={{expr:ch56_meta(trA)}}$。由 $\operatorname{tr}A=\operatorname{tr}\Lambda=({{expr:ch56_meta(a)}})+({{expr:ch56_meta(b)}})+z$ 得 $z={{expr:ch56_meta(a)}}$。
 
-**步骤 2：** 对每个特征值 $\lambda_i$，解 $(\lambda_i E - S)x = 0$ 得特征向量 $\alpha_i$。
+**步骤 2（由秩求 $x,y$）：** $\lambda={{expr:ch56_meta(a)}}$ 为二重特征值且 $A$ 可对角化，属于它的线性无关特征向量有 2 个，故 $R(A-({{expr:ch56_meta(a)}})E)=3-2=1$，各行成比例。
+$A-({{expr:ch56_meta(a)}})E$ 的第 1 行为 $({{expr:ch56_meta(a11ma)}},\ {{expr:mget(A,1,2)}},\ {{expr:mget(A,1,3)}})$，第 2 行为 $(x,\ {{expr:ch56_meta(a22ma)}},\ y)$。
+比较第 2 个分量，比例系数 $k=\dfrac{ {{expr:ch56_meta(a22ma)}} }{ {{expr:mget(A,1,2)}} }={{expr:ch56_meta(ratio)}}$，于是
+$$x=k\cdot({{expr:ch56_meta(a11ma)}})={{expr:mget(A,2,1)}},\qquad y=k\cdot({{expr:mget(A,1,3)}})={{expr:mget(A,2,3)}}$$
 
-当 $\lambda_1 = {{expr:sym_eigenval(S,1)}}$ 时，$\alpha_1 = ({{expr:sym_eigenvec_comp(S,1,1)}},{{expr:sym_eigenvec_comp(S,1,2)}},{{expr:sym_eigenvec_comp(S,1,3)}})^T$。
+**步骤 3（求 $P$）：** 此时 $A={{A}}$。
+- 解 $(A-({{expr:ch56_meta(a)}})E)p=0$：只需解一个方程，取两个线性无关的解作为 $P$ 的第 1、3 列，例如 $p_1=({{expr:ch56_mat(P,1,1)}},{{expr:ch56_mat(P,2,1)}},{{expr:ch56_mat(P,3,1)}})^T$，$p_3=({{expr:ch56_mat(P,1,3)}},{{expr:ch56_mat(P,2,3)}},{{expr:ch56_mat(P,3,3)}})^T$。
+- 解 $(A-({{expr:ch56_meta(b)}})E)p=0$，得第 2 列 $p_2=({{expr:ch56_mat(P,1,2)}},{{expr:ch56_mat(P,2,2)}},{{expr:ch56_mat(P,3,2)}})^T$。
 
-当 $\lambda_2 = {{expr:sym_eigenval(S,2)}}$ 时，$\alpha_2 = ({{expr:sym_eigenvec_comp(S,2,1)}},{{expr:sym_eigenvec_comp(S,2,2)}},{{expr:sym_eigenvec_comp(S,2,3)}})^T$。
-
-当 $\lambda_3 = {{expr:sym_eigenval(S,3)}}$ 时，$\alpha_3 = ({{expr:sym_eigenvec_comp(S,3,1)}},{{expr:sym_eigenvec_comp(S,3,2)}},{{expr:sym_eigenvec_comp(S,3,3)}})^T$。
-
-**步骤 3：** 由于 $S$ 是实对称矩阵，不同特征值对应的特征向量天然正交。将每个特征向量单位化得 $q_i = \dfrac{\alpha_i}{\|\alpha_i\|}$。
-
-**步骤 4：** 构造正交矩阵 $Q = (q_1, q_2, q_3)$，$Q$ 的第 $i$ 列为单位化后的第 $i$ 个特征向量。$Q$ 的 9 个元素按行自上而下、从左到右依次填入各空。`,
+故可取 $P=(p_1,p_2,p_3)$，满足 $P^{-1}AP=\Lambda$（$P$ 不唯一）。`,
 		},
 	}
 }

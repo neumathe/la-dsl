@@ -5,20 +5,110 @@ import (
 	"fmt"
 	"math/big"
 	"math/rand"
+	"regexp"
 	"sort"
 	"strings"
 )
 
 // InstantiateProblem 根据 DSL Problem 与 seed 实例化一道题
+//
+// 若 p.AnswerAbsMax > 0，答案中任一数值（整数或分数的分子/分母）绝对值超过该上限时，
+// 继续用同一 rng 重新抽取（确定性），最多 answerResampleLimit 次；
+// 首次抽取即满足上限的种子，实例与未设上限时完全一致。
 func InstantiateProblem(p Problem, seedStr string, serverSalt string) (*Instance, error) {
+	seed := deriveSeed(seedStr, fmt.Sprintf("%d", p.ID), p.Version, serverSalt)
+	rng := rand.New(rand.NewSource(seed))
+	inst, err := instantiateOnce(p, seedStr, rng)
+	if err != nil || p.AnswerAbsMax <= 0 {
+		return inst, err
+	}
+	for attempt := 0; attempt < answerResampleLimit && !answerWithinAbsMax(p, inst); attempt++ {
+		next, err := instantiateOnce(p, seedStr, rng)
+		if err != nil {
+			continue
+		}
+		inst = next
+	}
+	return inst, nil
+}
+
+const answerResampleLimit = 500
+
+// answerWithinAbsMax 检查答案中所有数值是否都在 p.AnswerAbsMax 以内；无法抽取答案时视为满足。
+func answerWithinAbsMax(p Problem, inst *Instance) bool {
+	fields, err := ExtractAnswerWithMeta(p, inst)
+	if err != nil {
+		return true
+	}
+	limit := big.NewInt(p.AnswerAbsMax)
+	for _, f := range fields {
+		if !valueWithinAbsMax(f.Value, limit) {
+			return false
+		}
+	}
+	return true
+}
+
+func valueWithinAbsMax(v interface{}, limit *big.Int) bool {
+	within := func(r *big.Rat) bool {
+		return new(big.Int).Abs(r.Num()).Cmp(limit) <= 0 && r.Denom().Cmp(limit) <= 0
+	}
+	switch x := v.(type) {
+	case nil:
+		return true
+	case int64:
+		return within(new(big.Rat).SetInt64(x))
+	case int:
+		return within(new(big.Rat).SetInt64(int64(x)))
+	case *big.Rat:
+		return x == nil || within(x)
+	case *big.Int:
+		return x == nil || within(new(big.Rat).SetInt(x))
+	case *MatrixInt:
+		for _, row := range x.A {
+			for _, e := range row {
+				if !within(new(big.Rat).SetInt64(e)) {
+					return false
+				}
+			}
+		}
+		return true
+	case *VectorInt:
+		for _, e := range x.V {
+			if !within(new(big.Rat).SetInt64(e)) {
+				return false
+			}
+		}
+		return true
+	case []interface{}:
+		for _, e := range x {
+			if !valueWithinAbsMax(e, limit) {
+				return false
+			}
+		}
+		return true
+	case string:
+		for _, tok := range answerNumberRe.FindAllString(x, -1) {
+			r, ok := new(big.Rat).SetString(tok)
+			if ok && !within(r) {
+				return false
+			}
+		}
+		return true
+	default:
+		return valueWithinAbsMax(fmt.Sprint(x), limit)
+	}
+}
+
+var answerNumberRe = regexp.MustCompile(`-?\d+(?:/\d+)?`)
+
+func instantiateOnce(p Problem, seedStr string, rng *rand.Rand) (*Instance, error) {
 	inst := &Instance{
 		ProblemID: p.ID,
 		Seed:      seedStr,
 		Vars:      map[string]interface{}{},
 		Derived:   map[string]interface{}{},
 	}
-	seed := deriveSeed(seedStr, fmt.Sprintf("%d", p.ID), p.Version, serverSalt)
-	rng := rand.New(rand.NewSource(seed))
 
 	// 对变量名排序，确保确定性的生成顺序（Go map 迭代顺序是随机的）
 	varNames := make([]string, 0, len(p.Variables))

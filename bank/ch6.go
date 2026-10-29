@@ -29,21 +29,26 @@ func chapter6QuadraticMatrix10(key string, symExpr string, codeHint string) dsl.
 		Version: "bank-v1",
 		Title:   title,
 		Variables: map[string]dsl.Variable{
-			"S": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "symmetric", "min": -8, "max": 8}},
+			// 与原题一致：S=LDLᵀ（L 单位下三角整数阵），顺序主子式/配方主元均为整数；正定、负定、不定各约 1/3。
+			"S": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "ch56_ldl", "sign": "random", "l_min": -3, "l_max": 3, "d_max": 5}},
 		},
-		Derived: map[string]string{"expr": "quad_expr(S)"},
+		Derived: map[string]string{"expr": "quad_expr(S)", "code": symExpr},
 		Render:  map[string]string{"expr": "expr"},
 		Answer:  dsl.AnswerSchema{FieldDefs: fds},
 		Meta: map[string]interface{}{
-			"solution_zh": `**解题思路：** 二次型 $f(x_1,x_2,x_3)={{expr}}$ 的对称矩阵 $S$ 的构造规则为：主对角元 $S_{ii}$ 等于 $x_i^2$ 的系数，非对角元 $S_{ij}$（$i\neq j$）等于交叉项 $x_ix_j$ 系数的一半。
+			"solution_zh": `**解题思路：** 二次型的矩阵：$S_{ii}$ 为 $x_i^2$ 的系数，$S_{ij}=S_{ji}$ 为 $x_ix_j$ 系数的一半。正定性用顺序主子式判断：全大于 0 为正定；奇数阶为负、偶数阶为正（$\Delta_1<0,\Delta_2>0,\Delta_3<0$）为负定；否则（且 $|S|\neq0$）为不定。
 
-**步骤 1：** 从 $f$ 的表达式中读出平方项系数，它们即为主对角元。$x_1^2$ 的系数为 $S_{11}={{expr:mget(S,1,1)}}$，$x_2^2$ 的系数为 $S_{22}={{expr:mget(S,2,2)}}$，$x_3^2$ 的系数为 $S_{33}={{expr:mget(S,3,3)}}$。
+**步骤 1：** 平方项系数给出主对角元：$S_{11}={{expr:mget(S,1,1)}}$，$S_{22}={{expr:mget(S,2,2)}}$，$S_{33}={{expr:mget(S,3,3)}}$；交叉项系数的一半给出 $S_{12}={{expr:mget(S,1,2)}}$，$S_{13}={{expr:mget(S,1,3)}}$，$S_{23}={{expr:mget(S,2,3)}}$。
+$$S=\begin{pmatrix}{{expr:mget(S,1,1)}}&{{expr:mget(S,1,2)}}&{{expr:mget(S,1,3)}}\\{{expr:mget(S,2,1)}}&{{expr:mget(S,2,2)}}&{{expr:mget(S,2,3)}}\\{{expr:mget(S,3,1)}}&{{expr:mget(S,3,2)}}&{{expr:mget(S,3,3)}}\end{pmatrix}$$
 
-**步骤 2：** 从 $f$ 的表达式中读出交叉项系数，除以 2 即为非对角元。$x_1x_2$ 系数的一半为 $S_{12}=S_{21}={{expr:mget(S,1,2)}}$，$x_1x_3$ 系数的一半为 $S_{13}=S_{31}={{expr:mget(S,1,3)}}$，$x_2x_3$ 系数的一半为 $S_{23}=S_{32}={{expr:mget(S,2,3)}}$。
+**步骤 2：** 顺序主子式：
+- $\Delta_1={{expr:ch56_meta(delta1)}}$；
+- $\Delta_2=({{expr:mget(S,1,1)}})\times({{expr:mget(S,2,2)}})-({{expr:mget(S,1,2)}})^2={{expr:ch56_meta(delta2)}}$；
+- $\Delta_3=|S|={{expr:det(S)}}$（先用第 1 行消去第 2、3 行的第 1 列再计算更快）。
 
-**步骤 3：** 写出对称矩阵 $S=\begin{pmatrix}{{expr:mget(S,1,1)}}&{{expr:mget(S,1,2)}}&{{expr:mget(S,1,3)}}\\{{expr:mget(S,2,1)}}&{{expr:mget(S,2,2)}}&{{expr:mget(S,2,3)}}\\{{expr:mget(S,3,1)}}&{{expr:mget(S,3,2)}}&{{expr:mget(S,3,3)}}\end{pmatrix}$，其 9 个元素自上而下、从左到右依次为 $S_{11},S_{12},S_{13},S_{21},S_{22},S_{23},S_{31},S_{32},S_{33}$。
+也可以配方验证：$f={{expr:ch56_meta(d1)}}\,\bigl(x_1+({{expr:ch56_meta(l21)}})x_2+({{expr:ch56_meta(l31)}})x_3\bigr)^2+({{expr:ch56_meta(d2)}})\bigl(x_2+({{expr:ch56_meta(l32)}})x_3\bigr)^2+({{expr:ch56_meta(d3)}})x_3^2$，三个系数的符号决定正定性。
 
-**步骤 4：** 判断正定性。计算 $S$ 的各阶顺序主子式：$\Delta_1=S_{11}={{expr:mget(S,1,1)}}$，$\Delta_2=\det\begin{pmatrix}S_{11}&S_{12}\\S_{21}&S_{22}\end{pmatrix}=({{expr:mget(S,1,1)}})\times({{expr:mget(S,2,2)}})-({{expr:mget(S,1,2)}})^2$，$\Delta_3=\det(S)={{expr:det(S)}}$。根据各阶主子式的符号对照题面编码规则确定正定性代码。`,
+**步骤 3：** 按上述符号规律判断，并按题面编码填写正定性代码 {{code}}。`,
 		},
 	}
 }
@@ -72,7 +77,8 @@ func buildChapter6_2() dsl.Problem {
 			`设对称阵 $A={{A}}$ 与对角阵 $B={{B}}$，判断 A 与 B 是否相似及是否合同（是填1;否填0）：%s`,
 			joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
-			"A": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "similarity_congruence_pair", "lambda_min": -6, "lambda_max": 6, "max_entry": 15}},
+			// 与原题一致：A 为非对角对称阵（特征值互异的小整数），B 为对角阵；比较迹/特征值与惯性指数。
+			"A": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "ch56_sim_cong", "lambda_min": -6, "lambda_max": 6, "vec_max": 2, "max_entry": 15}},
 		},
 		Derived: map[string]string{
 			"B":    "sc_diag_matrix(A)",
@@ -86,15 +92,13 @@ func buildChapter6_2() dsl.Problem {
 		}},
 		Meta: map[string]interface{}{
 			"bank_topic": "similarity_congruence",
-			"solution_zh": `**解题思路：** 两个方阵相似 $\Leftrightarrow$ 它们有相同的特征值（含重数）；两个实对称矩阵合同 $\Leftrightarrow$ 它们有相同的惯性指数（正、负特征值个数分别相等）。
+			"solution_zh": `**解题思路：** 实对称矩阵都可对角化，所以 $A$ 与对角阵 $B$ 相似 $\Leftrightarrow$ 特征值（含重数）相同，一个快速的必要条件是 $\operatorname{tr}A=\operatorname{tr}B$；两个实对称矩阵合同 $\Leftrightarrow$ 正、负惯性指数相同（正、负特征值个数相同）。
 
-**步骤 1：** 计算 $A={{A}}$ 的特征多项式 $\det(\lambda E-A)$，求出 $A$ 的全部特征值 $\lambda_1,\lambda_2,\lambda_3$。由于 $A$ 由 similarity_congruence_pair 生成器产生，其特征值已存储在内部，可通过计算验证。
+**步骤 1（迹）：** $\operatorname{tr}A={{expr:ch56_meta(sc_trA)}}$，$\operatorname{tr}B={{expr:ch56_meta(sc_trB)}}$。若两者不等，可立即判定不相似。
 
-**步骤 2：** $B={{B}}$ 为对角阵，其特征值即对角元：$\mu_1={{expr:sc_diag_comp(B,1)}}$，$\mu_2={{expr:sc_diag_comp(B,2)}}$，$\mu_3={{expr:sc_diag_comp(B,3)}}$。
+**步骤 2（特征值）：** 解 $|\lambda E-A|=0$ 得 $A$ 的特征值为 ${{expr:ch56_meta(sc_lambdas)}}$；$B$ 的特征值为对角元 ${{expr:sc_diag_comp(B,1)}},{{expr:sc_diag_comp(B,2)}},{{expr:sc_diag_comp(B,3)}}$。两组特征值相同才相似，故相似性为 {{expr:is_similar(A)}}。
 
-**步骤 3：** 判断相似性。将 $A$ 的特征值集合与 $B$ 的对角元集合 $\{\mu_1,\mu_2,\mu_3\}$ 比较（考虑重数），若完全相同则相似（填 1），否则不相似（填 0）。本题结果：{{expr:is_similar(A)}}。
-
-**步骤 4：** 判断合同性。分别统计 $A$ 和 $B$ 的正特征值个数 $n_+$ 与负特征值个数 $n_-$。对 $B$ 而言，正对角元个数即 $n_+$，负对角元个数即 $n_-$。若两者的 $(n_+,n_-)$ 相同则合同（填 1），否则不合同（填 0）。本题结果：{{expr:is_congruent(A)}}。`,
+**步骤 3（惯性指数）：** $A$ 有 {{expr:ch56_meta(sc_posA)}} 个正特征值，$B$ 有 {{expr:ch56_meta(sc_posB)}} 个正对角元（两者均无零特征值）。正惯性指数相同则合同，故合同性为 {{expr:is_congruent(A)}}。`,
 		},
 	}
 }
@@ -138,32 +142,31 @@ func buildChapter6_3() dsl.Problem {
 			`用正交变换化二次型 $f(x_1,x_2,x_3)={{expr}}$ 为标准型，填写三个标准型系数及正交变换矩阵 $Q$ 的 9 个元素（按行自上而下、从左到右；特征值与 $Q$ 的列顺序可任意对应，每一列允许整体乘以非零整数不影响判分）：%s`,
 			joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
-			"S": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "symmetric_eigen_reverse_3x3", "lambda_min": -6, "lambda_max": 6, "max_entry": 12}},
+			// 与原题一致：S=aE+k·vvᵀ，有二重特征值，需在特征空间内做 Schmidt 正交化。
+			"S": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "ch56_sym_nice_eigen", "mode": "repeated", "lambda_min": -6, "lambda_max": 6, "vec_max": 3, "norm_max": 14, "max_entry": 15}},
 		},
 		Derived: map[string]string{"expr": "quad_expr(S)"},
 		Render:  map[string]string{"expr": "expr"},
 		Answer:  dsl.AnswerSchema{FieldDefs: fds},
 		Meta: map[string]interface{}{
 			"bank_topic": "orthogonal_transform_standard_form",
-			"solution_zh": `**解题思路：** 二次型 $f(x_1,x_2,x_3)={{expr}}$ 的矩阵为对称阵 $S={{S}}$。正交变换 $x=Qy$ 化标准型 $\Leftrightarrow$ 对 $S$ 做正交相似对角化，标准型系数即 $S$ 的特征值，$Q$ 的列为对应的单位正交特征向量。
+			"solution_zh": `**解题思路：** 二次型的矩阵为 $S={{S}}$。正交变换化标准型即对 $S$ 正交相似对角化：标准型系数是 $S$ 的特征值，$Q$ 的列是两两正交的特征向量（单位化）。本题 $S-({{expr:ch56_meta(rep_a)}})E$ 秩为 1，有二重特征值，需在其特征空间内做 Schmidt 正交化。
 
-**步骤 1：** 写出二次型的对称矩阵 $S$。$S_{ii}$ 为 $x_i^2$ 的系数，$S_{ij}=S_{ji}$ 为 $x_ix_j$ 系数的一半。本题 $S=\begin{pmatrix}{{expr:mget(S,1,1)}}&{{expr:mget(S,1,2)}}&{{expr:mget(S,1,3)}}\\{{expr:mget(S,2,1)}}&{{expr:mget(S,2,2)}}&{{expr:mget(S,2,3)}}\\{{expr:mget(S,3,1)}}&{{expr:mget(S,3,2)}}&{{expr:mget(S,3,3)}}\end{pmatrix}$。
+**步骤 1（特征值）：** $S-({{expr:ch56_meta(rep_a)}})E=\begin{pmatrix}{{expr:ch56_mat(SmaE,1,1)}}&{{expr:ch56_mat(SmaE,1,2)}}&{{expr:ch56_mat(SmaE,1,3)}}\\{{expr:ch56_mat(SmaE,2,1)}}&{{expr:ch56_mat(SmaE,2,2)}}&{{expr:ch56_mat(SmaE,2,3)}}\\{{expr:ch56_mat(SmaE,3,1)}}&{{expr:ch56_mat(SmaE,3,2)}}&{{expr:ch56_mat(SmaE,3,3)}}\end{pmatrix}$ 各行都是 ${{expr:ch56_meta(v)}}$ 的倍数，故 ${{expr:ch56_meta(rep_a)}}$ 为二重特征值；由 $\operatorname{tr}S={{expr:ch56_meta(trS)}}$ 得另一特征值 ${{expr:ch56_meta(rep_b)}}$。标准型系数为 ${{expr:sym_eigenval(S,1)}},{{expr:sym_eigenval(S,2)}},{{expr:sym_eigenval(S,3)}}$。
 
-**步骤 2：** 求 $S$ 的特征值。解特征方程 $\det(\lambda E-S)=0$，得到三个特征值 $\lambda_1={{expr:sym_eigenval(S,1)}}$，$\lambda_2={{expr:sym_eigenval(S,2)}}$，$\lambda_3={{expr:sym_eigenval(S,3)}}$。这三个值即为标准型 $f=\lambda_1 y_1^2+\lambda_2 y_2^2+\lambda_3 y_3^2$ 的系数。
+**步骤 2（二重特征值的特征向量）：** $(S-({{expr:ch56_meta(rep_a)}})E)x=0$ 只剩一个方程，解空间是与 ${{expr:ch56_meta(v)}}$ 正交的平面。任取两个线性无关解后做 Schmidt 正交化：$\eta_2=\xi_2-\dfrac{\langle\xi_2,\xi_1\rangle}{\langle\xi_1,\xi_1\rangle}\xi_1$。
 
-**步骤 3：** 对每个特征值 $\lambda_i$，解齐次线性方程组 $(\lambda_i E-S)x=0$，得到对应的特征向量。由于 $S$ 为实对称阵，不同特征值对应的特征向量自动正交。
+**步骤 3（单特征值的特征向量）：** 属于 ${{expr:ch56_meta(rep_b)}}$ 的特征向量可取 ${{expr:ch56_meta(v)}}$。
 
-**步骤 4：** 将每个特征向量单位化（除以模长 $\|\xi_i\|=\sqrt{\xi_{i1}^2+\xi_{i2}^2+\xi_{i3}^2}$），得到单位特征向量 $\xi_1,\xi_2,\xi_3$。若存在重特征值，需对其特征空间内的向量先做 Schmidt 正交化再单位化。
-
-**步骤 5：** 以 $\xi_1,\xi_2,\xi_3$ 为列构造正交矩阵 $Q=(\xi_1,\xi_2,\xi_3)$，即 $Q=\begin{pmatrix}\xi_{11}&\xi_{21}&\xi_{31}\\\xi_{12}&\xi_{22}&\xi_{32}\\\xi_{13}&\xi_{23}&\xi_{33}\end{pmatrix}$。$Q$ 的 9 个元素按行自上而下、从左到右依次为 $Q_{11}={{expr:sym_eigenvec_comp(S,1,1)}},Q_{12}={{expr:sym_eigenvec_comp(S,2,1)}},Q_{13}={{expr:sym_eigenvec_comp(S,3,1)}},\ldots,Q_{33}={{expr:sym_eigenvec_comp(S,3,3)}}$。经正交变换 $x=Qy$ 后，$f=\lambda_1 y_1^2+\lambda_2 y_2^2+\lambda_3 y_3^2$。`,
+**步骤 4：** 一组正交特征向量（与上面三个系数依次对应）为
+$({{expr:sym_eigenvec_comp(S,1,1)}},{{expr:sym_eigenvec_comp(S,1,2)}},{{expr:sym_eigenvec_comp(S,1,3)}})^T$，$({{expr:sym_eigenvec_comp(S,2,1)}},{{expr:sym_eigenvec_comp(S,2,2)}},{{expr:sym_eigenvec_comp(S,2,3)}})^T$，$({{expr:sym_eigenvec_comp(S,3,1)}},{{expr:sym_eigenvec_comp(S,3,2)}},{{expr:sym_eigenvec_comp(S,3,3)}})^T$。单位化后作为 $Q$ 的列，$x=Qy$ 即得 $f={{expr:sym_eigenval(S,1)}}y_1^2+({{expr:sym_eigenval(S,2)}})y_2^2+({{expr:sym_eigenval(S,3)}})y_3^2$。`,
 		},
 	}
 }
 
-// Ch6_4: 给定二次型 f，化为标准型，
-// 填写 3 个标准型系数和 3×3 可逆变换矩阵 P 各元（共 12 空）。
-// 当前用正交变换生成标准型系数（与配方法结果一致），
-// 变换矩阵 P 取正交矩阵 Q（配方法可能有其他可逆矩阵，此处 Q 也是合法答案）。
+// Ch6_4: 与原题一致：用配方法化二次型为标准型。S=LDLᵀ（L 单位下三角整数阵、主元不定号），
+// 规定按 x1、x2、x3 顺序配方并令 y1=x1+l21x2+l31x3、y2=x2+l32x3、y3=x3，标准型系数 d_i 与
+// 可逆变换 x=Cy（C=(Lᵀ)⁻¹，整数单位上三角）唯一，逐空标量判分。
 func buildChapter6_4() dsl.Problem {
 	k := "Chapter6_4"
 	ids := BlankIDs(k, 12)
@@ -171,25 +174,16 @@ func buildChapter6_4() dsl.Problem {
 	for i := 1; i <= 3; i++ {
 		fds = append(fds, dsl.AnswerFieldDef{
 			ID:     ids[i-1],
-			Expr:   fmt.Sprintf("sym_eigenval(S,%d)", i),
-			Layout: dsl.LayoutVectorComponent("lambda", i, "eigenvalues"),
-			Judge: &dsl.AnswerJudgeSpec{
-				Kind: "eigen_pair", EigenGroup: "E", EigenRole: "lambda",
-				EigenColumn: i, MatrixVar: "S",
-			},
+			Expr:   fmt.Sprintf("ch56_meta(d%d)", i),
+			Layout: dsl.LayoutVectorComponent("d", i, "standard form coefficients"),
 		})
 	}
 	for row := 1; row <= 3; row++ {
 		for col := 1; col <= 3; col++ {
-			idx := 3 + (row-1)*3 + col
 			fds = append(fds, dsl.AnswerFieldDef{
-				ID:     ids[idx-1],
-				Expr:   fmt.Sprintf("sym_eigenvec_comp(S,%d,%d)", col, row),
-				Layout: dsl.LayoutMatrixCell("P", row, col, 3, 3, "P"),
-				Judge: &dsl.AnswerJudgeSpec{
-					Kind: "eigen_pair", EigenGroup: "E", EigenRole: "vec",
-					EigenColumn: col, EigenComponent: row, MatrixVar: "S",
-				},
+				ID:     ids[3+(row-1)*3+col-1],
+				Expr:   fmt.Sprintf("ch56_mat(C,%d,%d)", row, col),
+				Layout: dsl.LayoutMatrixCell("C", row, col, 3, 3, "C"),
 			})
 		}
 	}
@@ -197,27 +191,29 @@ func buildChapter6_4() dsl.Problem {
 		ID:      ProblemID(k),
 		Version: "bank-v1",
 		Title: fmt.Sprintf(
-			`化二次型 $f(x_1,x_2,x_3)={{expr}}$ 为标准型，填写三个标准型系数及变换矩阵 $P$ 的 9 个元素（按行自上而下、从左到右；特征值与 $P$ 的列顺序可任意对应，每一列允许整体乘以非零整数不影响判分）：%s`,
+			`用配方法（按 $x_1,x_2,x_3$ 的顺序依次配方）化二次型 $f(x_1,x_2,x_3)={{expr}}$ 为标准型 $f=d_1y_1^2+d_2y_2^2+d_3y_3^2$，依次填写 $d_1,d_2,d_3$，以及所用可逆变换 $x=Cy$ 的系数矩阵 $C$ 的 9 个元素（第 $i$ 行为 $x_i$ 关于 $y_1,y_2,y_3$ 的系数）：%s`,
 			joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
-			"S": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "symmetric_eigen_reverse_3x3", "lambda_min": -6, "lambda_max": 6, "max_entry": 12}},
+			"S": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "ch56_ldl", "sign": "indef", "l_min": -3, "l_max": 3, "d_max": 5}},
 		},
 		Derived: map[string]string{"expr": "quad_expr(S)"},
 		Render:  map[string]string{"expr": "expr"},
 		Answer:  dsl.AnswerSchema{FieldDefs: fds},
 		Meta: map[string]interface{}{
-			"bank_topic": "standard_form_transform",
-			"solution_zh": `**解题思路：** 二次型 $f(x_1,x_2,x_3)={{expr}}$ 的标准型系数为其对称矩阵 $S={{S}}$ 的特征值，变换矩阵 $P$ 的列为对应的特征向量（需满足 $P^\top SP=\mathrm{diag}(\lambda_1,\lambda_2,\lambda_3)$）。本题采用正交变换法（也可用配方法，结果的标准型系数相同但变换矩阵可能不同）。
+			"bank_topic": "standard_form_completing_square",
+			"solution_zh": `**解题思路：** 配方法：先把含 $x_1$ 的项合并成一个完全平方，再对剩下的 $x_2,x_3$ 的二次型重复，最后令括号内的式子为新变量。
 
-**步骤 1：** 写出二次型的对称矩阵 $S$。$S_{ii}$ 为 $x_i^2$ 的系数，$S_{ij}=S_{ji}$ 为 $x_ix_j$ 系数的一半。本题 $S=\begin{pmatrix}{{expr:mget(S,1,1)}}&{{expr:mget(S,1,2)}}&{{expr:mget(S,1,3)}}\\{{expr:mget(S,2,1)}}&{{expr:mget(S,2,2)}}&{{expr:mget(S,2,3)}}\\{{expr:mget(S,3,1)}}&{{expr:mget(S,3,2)}}&{{expr:mget(S,3,3)}}\end{pmatrix}$。
+**步骤 1（对 $x_1$ 配方）：** 含 $x_1$ 的项为 ${{expr:mget(S,1,1)}}x_1^2+2\cdot({{expr:mget(S,1,2)}})x_1x_2+2\cdot({{expr:mget(S,1,3)}})x_1x_3$，提出 $x_1^2$ 的系数 ${{expr:ch56_meta(d1)}}$：
+$$f={{expr:ch56_meta(d1)}}\bigl(x_1+({{expr:ch56_meta(l21)}})x_2+({{expr:ch56_meta(l31)}})x_3\bigr)^2+\bigl(\text{只含 }x_2,x_3\text{ 的剩余部分}\bigr)$$
+剩余部分为 ${{expr:ch56_meta(d2)}}x_2^2+2\cdot({{expr:ch56_meta(m32)}})x_2x_3+\cdots$。
 
-**步骤 2：** 求 $S$ 的特征值。解特征方程 $\det(\lambda E-S)=0$，得 $\lambda_1={{expr:sym_eigenval(S,1)}}$，$\lambda_2={{expr:sym_eigenval(S,2)}}$，$\lambda_3={{expr:sym_eigenval(S,3)}}$。这三个值即为标准型 $f=\lambda_1 y_1^2+\lambda_2 y_2^2+\lambda_3 y_3^2$ 的系数。
+**步骤 2（对 $x_2$ 配方）：** 剩余部分 $={{expr:ch56_meta(d2)}}\bigl(x_2+({{expr:ch56_meta(l32)}})x_3\bigr)^2+({{expr:ch56_meta(d3)}})x_3^2$。于是
+$$f={{expr:ch56_meta(d1)}}\bigl(x_1+({{expr:ch56_meta(l21)}})x_2+({{expr:ch56_meta(l31)}})x_3\bigr)^2+({{expr:ch56_meta(d2)}})\bigl(x_2+({{expr:ch56_meta(l32)}})x_3\bigr)^2+({{expr:ch56_meta(d3)}})x_3^2$$
 
-**步骤 3：** 对每个 $\lambda_i$，解 $(\lambda_i E-S)x=0$ 求特征向量。分别得到属于 $\lambda_1,\lambda_2,\lambda_3$ 的特征向量。
+**步骤 3（换元）：** 令 $y_1=x_1+({{expr:ch56_meta(l21)}})x_2+({{expr:ch56_meta(l31)}})x_3$，$y_2=x_2+({{expr:ch56_meta(l32)}})x_3$，$y_3=x_3$，得标准型 $f={{expr:ch56_meta(d1)}}y_1^2+({{expr:ch56_meta(d2)}})y_2^2+({{expr:ch56_meta(d3)}})y_3^2$。
 
-**步骤 4：** 将每个特征向量单位化，得到单位特征向量 $\xi_1,\xi_2,\xi_3$。若存在重特征值，先对特征空间内的向量做 Schmidt 正交化。
-
-**步骤 5：** 构造变换矩阵 $P=(\xi_1,\xi_2,\xi_3)$，其 9 个元素按行自上而下、从左到右依次为 $P_{11}={{expr:sym_eigenvec_comp(S,1,1)}},P_{12}={{expr:sym_eigenvec_comp(S,2,1)}},\ldots,P_{33}={{expr:sym_eigenvec_comp(S,3,3)}}$。此时 $P^\top SP=\mathrm{diag}(\lambda_1,\lambda_2,\lambda_3)$，即 $x=Py$ 将 $f$ 化为标准型 $f=\lambda_1 y_1^2+\lambda_2 y_2^2+\lambda_3 y_3^2$。`,
+**步骤 4（反解 $x$）：** 自下而上回代：$x_3=y_3$，$x_2=y_2+({{expr:ch56_mat(C,2,3)}})y_3$，$x_1=y_1+({{expr:ch56_mat(C,1,2)}})y_2+({{expr:ch56_mat(C,1,3)}})y_3$，即
+$$C=\begin{pmatrix}{{expr:ch56_mat(C,1,1)}}&{{expr:ch56_mat(C,1,2)}}&{{expr:ch56_mat(C,1,3)}}\\{{expr:ch56_mat(C,2,1)}}&{{expr:ch56_mat(C,2,2)}}&{{expr:ch56_mat(C,2,3)}}\\{{expr:ch56_mat(C,3,1)}}&{{expr:ch56_mat(C,3,2)}}&{{expr:ch56_mat(C,3,3)}}\end{pmatrix}$$`,
 		},
 	}
 }
@@ -234,7 +230,8 @@ func buildChapter6_5() dsl.Problem {
 			`若二次型 $f(x_1,x_2,x_3)={{expr}}$ 为正定二次型，则参数 $t$ 的取值范围是 $t>{{blank:%s}}$`,
 			id),
 		Variables: map[string]dsl.Variable{
-			"S": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "sylvester_range", "entry_min": -5, "entry_max": 5}},
+			// 与原题一致：S=LDLᵀ 去掉 S33 换成 t，Δ1、Δ2 与 t 无关且为正，下界为整数。
+			"S": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "ch56_ldl_param", "l_min": -4, "l_max": 4, "d1_max": 2, "d2_max": 3}},
 		},
 		Derived: map[string]string{
 			"expr":  "quad_expr_param(S)",
@@ -246,18 +243,16 @@ func buildChapter6_5() dsl.Problem {
 		}},
 		Meta: map[string]interface{}{
 			"bank_topic": "positive_definite_t_range",
-			"solution_zh": `**解题思路：** 实对称矩阵正定的充要条件是其各阶顺序主子式全部大于零（Sylvester 准则）。当参数 $t$ 仅出现在某一个对角元上时，正定条件只能给出 $t$ 的下界，即 $t$ 的取值范围为单侧无穷区间 $t>a$。
+			"solution_zh": `**解题思路：** 正定 $\Leftrightarrow$ 各阶顺序主子式全大于 0。$t$ 只出现在 $S_{33}$，所以 $\Delta_1,\Delta_2$ 与 $t$ 无关，$\Delta_3$ 是 $t$ 的一次式，只给出 $t$ 的下界。
 
-	**步骤 1：** 由 $f(x_1,x_2,x_3)={{expr}}$ 写出对称矩阵 $S$。$S_{ii}$ 为 $x_i^2$ 的系数（含 $t$），$S_{ij}=S_{ji}$ 为 $x_ix_j$ 系数的一半。本题 $S={{S}}$，其中参数 $t$ 位于 $S_{33}$（$x_3^2$ 的系数）。
+**步骤 1：** 由 $f$ 写出 $S=\begin{pmatrix}{{expr:mget(S,1,1)}}&{{expr:mget(S,1,2)}}&{{expr:mget(S,1,3)}}\\{{expr:mget(S,2,1)}}&{{expr:mget(S,2,2)}}&{{expr:mget(S,2,3)}}\\{{expr:mget(S,3,1)}}&{{expr:mget(S,3,2)}}&t\end{pmatrix}$。
 
-	**步骤 2：** 计算各阶顺序主子式。
-	- 一阶：$\Delta_1=S_{11}={{expr:mget(S,1,1)}}>0$（恒成立，与 $t$ 无关）。
-	- 二阶：$\Delta_2=S_{11}S_{22}-S_{12}^2=({{expr:mget(S,1,1)}})\times({{expr:mget(S,2,2)}})-({{expr:mget(S,1,2)}})^2>0$（恒成立，与 $t$ 无关）。
-	- 三阶：$\Delta_3=\det(S)$。由于 $t$ 只出现在 $S_{33}$，行列式关于 $t$ 是线性的：$\Delta_3=\Delta_2\cdot t+C$，其中 $\Delta_2$ 是 $S_{33}$ 处的代数余子式（即二阶主子式），$C$ 是 $S_{33}=0$ 时的行列式值。
+**步骤 2：** $\Delta_1={{expr:mget(S,1,1)}}>0$，$\Delta_2=({{expr:mget(S,1,1)}})\times({{expr:mget(S,2,2)}})-({{expr:mget(S,1,2)}})^2={{expr:ch56_meta(delta2)}}>0$，均恒成立。
 
-	**步骤 3：** 令 $\Delta_3>0$，即 $\Delta_2\cdot t+C>0$。因为 $\Delta_2=({{expr:mget(S,1,1)}})\times({{expr:mget(S,2,2)}})-({{expr:mget(S,1,2)}})^2>0$，所以 $t>\frac{-C}{\Delta_2}$。
+**步骤 3：** 计算 $\Delta_3=|S|$：用第 1 行消去下面两行的第 1 列，再用第 2 行消去第 3 行的第 2 列，得到上三角形，对角线为 ${{expr:ch56_meta(d1)}},\ {{expr:ch56_meta(d2)}},\ t-{{expr:ch56_meta(lower)}}$（等价于配方 $f={{expr:ch56_meta(d1)}}(x_1+({{expr:ch56_meta(l21)}})x_2+({{expr:ch56_meta(l31)}})x_3)^2+({{expr:ch56_meta(d2)}})(x_2+({{expr:ch56_meta(l32)}})x_3)^2+(t-{{expr:ch56_meta(lower)}})x_3^2$）。故
+$$\Delta_3={{expr:ch56_meta(delta2)}}\,(t-{{expr:ch56_meta(lower)}})$$
 
-	**步骤 4：** 综合 $\Delta_1>0$、$\Delta_2>0$（均恒成立）和 $\Delta_3>0$（给出 $t$ 的下界），取交集得到 $t$ 的取值范围 $t>{{expr:sylvester_lower(S)}}$。`,
+**步骤 4：** 由 $\Delta_3>0$ 得 $t>{{expr:sylvester_lower(S)}}$。`,
 		},
 	}
 }
@@ -272,15 +267,15 @@ func buildChapter6_6() dsl.Problem {
 		Expr: "param_t(S)",
 	})
 	// 3×3 orthogonal transformation matrix Q (9 blanks)
+	// 按行填写；每一列（特征向量）可整体缩放，故按列分组判共线。
 	for i := 1; i <= 3; i++ {
-		jp := &dsl.AnswerJudgeSpec{Kind: "rational_line", LineGroup: fmt.Sprintf("p%d", i)}
 		for j := 1; j <= 3; j++ {
 			idx := 1 + (i-1)*3 + j
 			fds = append(fds, dsl.AnswerFieldDef{
 				ID:     ids[idx-1],
 				Expr:   fmt.Sprintf("param_eigenvec_comp(S,%d,%d)", j, i),
 				Layout: dsl.LayoutMatrixCell("P", i, j, 3, 3, "P"),
-				Judge:  jp,
+				Judge:  &dsl.AnswerJudgeSpec{Kind: "rational_line", LineGroup: fmt.Sprintf("p%d", j)},
 			})
 		}
 	}
@@ -292,7 +287,8 @@ func buildChapter6_6() dsl.Problem {
 			ids[0],
 			joinBlankPlaceholders(ids[1:])),
 		Variables: map[string]dsl.Variable{
-			"S": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "param_orthogonal_diag", "lambda_min": -5, "lambda_max": 5, "max_entry": 10}},
+			// 与原题一致：S 非对角、特征值互异（可含 0），由迹求 t，再求特征向量（自动正交）。
+			"S": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "ch56_sym_nice_eigen", "mode": "distinct", "param_t": true, "allow_zero": true, "lambda_min": -9, "lambda_max": 12, "vec_max": 2, "max_entry": 15}},
 		},
 		Derived: map[string]string{
 			"expr":    "quad_expr_param(S)",
@@ -304,17 +300,16 @@ func buildChapter6_6() dsl.Problem {
 		Answer: dsl.AnswerSchema{FieldDefs: fds},
 		Meta: map[string]interface{}{
 			"bank_topic": "parametric_orthogonal_transform",
-			"solution_zh": `**解题思路：** 二次型 $f(x_1,x_2,x_3)={{expr}}$ 的对称矩阵 $S$ 含参数 $t$。经正交变换 $x=Py$ 化为标准型 $f=\lambda_1 y_1^2+\lambda_2 y_2^2+\lambda_3 y_3^2$，其中 $\lambda_i$ 为 $S$ 的特征值。利用相似变换不改变矩阵的迹（$\mathrm{tr}(S)=\lambda_1+\lambda_2+\lambda_3$）可求出 $t$，再对确定的 $S$ 做正交对角化求 $P$。
+			"solution_zh": `**解题思路：** 正交变换不改变特征值，标准型系数就是 $S$ 的特征值。利用 $\operatorname{tr}S=\lambda_1+\lambda_2+\lambda_3$ 直接求出 $t$；三个特征值互异，对应的特征向量自动两两正交，单位化后即为 $P$ 的列。
 
-**步骤 1：** 由 $f$ 的表达式写出对称矩阵 $S$（其中含未知参数 $t$ 位于某个对角元）。本题 $S={{S}}$。
+**步骤 1（由迹求 $t$）：** $S=\begin{pmatrix}{{expr:mget(S,1,1)}}&{{expr:mget(S,1,2)}}&{{expr:mget(S,1,3)}}\\{{expr:mget(S,2,1)}}&{{expr:mget(S,2,2)}}&{{expr:mget(S,2,3)}}\\{{expr:mget(S,3,1)}}&{{expr:mget(S,3,2)}}&t\end{pmatrix}$。$\operatorname{tr}S={{expr:ch56_meta(trace_rest)}}+t$，而 $\lambda_1+\lambda_2+\lambda_3=({{lambda1}})+({{lambda2}})+({{lambda3}})={{expr:ch56_meta(lambda_sum)}}$，故 $t={{expr:param_t(S)}}$。
 
-**步骤 2：** 利用迹等式求 $t$。正交相似变换 $P^\top SP=\mathrm{diag}(\lambda_1,\lambda_2,\lambda_3)$ 不改变矩阵的迹，故 $\mathrm{tr}(S)=\lambda_1+\lambda_2+\lambda_3$。已知标准型系数 $\lambda_1={{lambda1}}$，$\lambda_2={{lambda2}}$，$\lambda_3={{lambda3}}$，故 $\mathrm{tr}(S)=\lambda_1+\lambda_2+\lambda_3$。设 $S$ 中含 $t$ 的对角元为 $S_{kk}$，则 $\mathrm{tr}(S)=S_{11}+S_{22}+S_{33}$（其中一项含 $t$）。令该式等于 $\lambda_1+\lambda_2+\lambda_3$，代入数值解方程得 $t={{expr:param_t(S)}}$。
+**步骤 2（求特征向量）：** 代入 $t$ 后，分别解 $(S-\lambda_iE)x=0$：
+- $\lambda_1={{lambda1}}$：$p_1=({{expr:param_eigenvec_comp(S,1,1)}},{{expr:param_eigenvec_comp(S,1,2)}},{{expr:param_eigenvec_comp(S,1,3)}})^T$；
+- $\lambda_2={{lambda2}}$：$p_2=({{expr:param_eigenvec_comp(S,2,1)}},{{expr:param_eigenvec_comp(S,2,2)}},{{expr:param_eigenvec_comp(S,2,3)}})^T$；
+- $\lambda_3={{lambda3}}$：$p_3=({{expr:param_eigenvec_comp(S,3,1)}},{{expr:param_eigenvec_comp(S,3,2)}},{{expr:param_eigenvec_comp(S,3,3)}})^T$。
 
-**步骤 3：** 将 $t={{expr:param_t(S)}}$ 代回 $S$，得到完全确定的对称矩阵。
-
-**步骤 4：** 对确定的 $S$ 求特征向量。分别解 $(\lambda_i E-S)x=0$（$i=1,2,3$），即 $(\lambda_1 E-S)x=0$、$(\lambda_2 E-S)x=0$、$(\lambda_3 E-S)x=0$，得到三个特征向量。
-
-**步骤 5：** 将每个特征向量单位化，得到单位正交特征向量 $\xi_1,\xi_2,\xi_3$。构造正交矩阵 $P=(\xi_1,\xi_2,\xi_3)$，其 9 个元素按行自上而下、从左到右依次为 $P_{11}={{expr:param_eigenvec_comp(S,1,1)}},P_{12}={{expr:param_eigenvec_comp(S,2,1)}},P_{13}={{expr:param_eigenvec_comp(S,3,1)}},\ldots,P_{33}={{expr:param_eigenvec_comp(S,3,3)}}$。`,
+**步骤 3：** 三者两两正交，单位化后按 $y_1,y_2,y_3$ 的顺序作为 $P$ 的列（每列也可按整数倍填写），则 $x=Py$ 把 $f$ 化为给定的标准型。`,
 		},
 	}
 }

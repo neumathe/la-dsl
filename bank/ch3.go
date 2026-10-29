@@ -12,23 +12,30 @@ func buildChapter3_5() dsl.Problem {
 	return dsl.Problem{
 		ID:      ProblemID(k),
 		Version: "bank-v1",
-		Title:   fmt.Sprintf(`设 $\alpha_1,\alpha_2,\alpha_3$ 为矩阵 $A={{A}}$ 的三列，若它们线性相关则填 1，否则填 0：{{blank:%s}}`, id),
+		Title:   fmt.Sprintf(`已知向量组 $\alpha_1,\alpha_2,\alpha_3$ 线性无关，则向量组 $\beta_1={{b1}}$，$\beta_2={{b2}}$，$\beta_3={{b3}}$ 的线性相关性是（线性相关填 1，线性无关填 0）：{{blank:%s}}`, id),
 		Variables: map[string]dsl.Variable{
-			"A": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "rank3_coin", "min": -5, "max": 5}},
+			// 与原题一致：抽象向量组，只给组合系数；K 的第 j 列为 β_j 关于 α 的系数，一半概率 |K|=0。
+			"K": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "ch34_dep_coin_cols", "min": -6, "max": 6, "k_min": -3, "k_max": 3, "entry_max": 20}},
 		},
-		Derived: map[string]string{"flag": "dep3(A)"},
-		Render:  map[string]string{"A": "A"},
-		Answer:  dsl.AnswerSchema{FieldDefs: []dsl.AnswerFieldDef{{ID: id, Expr: "flag"}}},
+		Derived: map[string]string{
+			"flag": "dep3(K)",
+			"b1":   `ch34_combo(K,1,\alpha)`,
+			"b2":   `ch34_combo(K,2,\alpha)`,
+			"b3":   `ch34_combo(K,3,\alpha)`,
+		},
+		Render: map[string]string{"b1": "b1", "b2": "b2", "b3": "b3"},
+		Answer: dsl.AnswerSchema{FieldDefs: []dsl.AnswerFieldDef{{ID: id, Expr: "flag"}}},
 		Meta: map[string]interface{}{
-			"solution_zh": `**解题思路：** 三个三维向量线性相关当且仅当它们构成的行列式为零。
+			"solution_zh": `**解题思路：** 把 $\beta_j$ 的组合系数按列排成矩阵 $K$，则 $(\beta_1,\beta_2,\beta_3)=(\alpha_1,\alpha_2,\alpha_3)K$。由于 $\alpha_1,\alpha_2,\alpha_3$ 线性无关，$(\beta_1,\beta_2,\beta_3)x=0 \iff Kx=0$，所以 $\beta$ 组线性相关当且仅当 $|K|=0$，无需知道 $\alpha$ 的具体分量。
 
-**步骤 1：** 将 $\alpha_1,\alpha_2,\alpha_3$ 作为列构成矩阵 $A=\begin{bmatrix}{{expr:mget(A,1,1)}}&{{expr:mget(A,1,2)}}&{{expr:mget(A,1,3)}}\\{{expr:mget(A,2,1)}}&{{expr:mget(A,2,2)}}&{{expr:mget(A,2,3)}}\\{{expr:mget(A,3,1)}}&{{expr:mget(A,3,2)}}&{{expr:mget(A,3,3)}}\end{bmatrix}$。
+**步骤 1：** 系数矩阵（第 $j$ 列为 $\beta_j$ 的系数）
+$$K={{K}}$$
 
-**步骤 2：** 计算行列式 $\det(A)={{expr:det(A)}}$。
+**步骤 2：** 计算 $|K|={{expr:det(K)}}$。
 
-**步骤 3：** 若 $\det(A)=0$ 则线性相关（填 1），否则线性无关（填 0）。
+**步骤 3：** $|K|$ 为 0 则 $\beta_1,\beta_2,\beta_3$ 线性相关，否则线性无关。
 
-**答案：** 填 {{expr:dep3(A)}}（0=线性无关，1=线性相关）。`,
+**答案：** 填 {{flag}}（1=线性相关，0=线性无关）。`,
 		},
 	}
 }
@@ -39,23 +46,25 @@ func buildChapter3_4() dsl.Problem {
 	return dsl.Problem{
 		ID:      ProblemID(k),
 		Version: "bank-v1",
-		Title:   fmt.Sprintf(`设 $\alpha_1,\alpha_2,\alpha_3$ 为 $M={{M}}$ 的三列（$\alpha_i\in\mathbb{R}^4$），线性相关填 1，否则填 0：{{blank:%s}}`, id),
+		Title:   fmt.Sprintf(`向量组 ${{cols}}$ 的线性相关性为（线性相关填 1，线性无关填 0）：{{blank:%s}}`, id),
 		Variables: map[string]dsl.Variable{
-			"M": {Kind: "matrix", Rows: 4, Cols: 3, Generator: map[string]interface{}{"rule": "range", "min": -4, "max": 4}},
+			// 与原题一致：一半概率 α_3 = k_1α_1 + k_2α_2（整系数），否则线性无关。
+			"M": {Kind: "matrix", Rows: 4, Cols: 3, Generator: map[string]interface{}{"rule": "ch34_dep_coin_cols", "min": -5, "max": 5, "k_min": -3, "k_max": 3, "entry_max": 30}},
 		},
-		Derived: map[string]string{"flag": "dep_cols(M)"},
-		Render:  map[string]string{"M": "M"},
+		Derived: map[string]string{"flag": "dep_cols(M)", "cols": `ch34_cols_title(M,\alpha)`},
+		Render:  map[string]string{"cols": "cols"},
 		Answer:  dsl.AnswerSchema{FieldDefs: []dsl.AnswerFieldDef{{ID: id, Expr: "flag"}}},
 		Meta: map[string]interface{}{
-			"solution_zh": `**解题思路：** 三个四维向量线性相关当且仅当它们构成的 $4\times 3$ 矩阵的秩小于 3（列数）。
+			"solution_zh": `**解题思路：** 三个向量线性相关 $\iff$ 以它们为列的矩阵秩小于 3。由于 $\alpha_1,\alpha_2$ 显然不成比例，只需检验 $\alpha_3$ 能否写成 $k_1\alpha_1+k_2\alpha_2$：用前两个分量解出 $k_1,k_2$，再代入其余分量验证。
 
-**步骤 1：** $\alpha_1,\alpha_2,\alpha_3$ 为 $M=\begin{bmatrix}{{expr:mget(M,1,1)}}&{{expr:mget(M,1,2)}}&{{expr:mget(M,1,3)}}\\{{expr:mget(M,2,1)}}&{{expr:mget(M,2,2)}}&{{expr:mget(M,2,3)}}\\{{expr:mget(M,3,1)}}&{{expr:mget(M,3,2)}}&{{expr:mget(M,3,3)}}\\{{expr:mget(M,4,1)}}&{{expr:mget(M,4,2)}}&{{expr:mget(M,4,3)}}\end{bmatrix}$ 的三列。
+**步骤 1：** 以 $\alpha_1,\alpha_2,\alpha_3$ 为列作矩阵
+$$M={{M}}$$
 
-**步骤 2：** 对 $M$ 做初等行变换化为行阶梯形，求得其秩 $\mathrm{rank}(M)={{expr:rank(M)}}$。
+**步骤 2：** 设 $\alpha_3=k_1\alpha_1+k_2\alpha_2$，由前两个分量列方程解出 $k_1,k_2$，再检查第 3、4 个分量是否同样成立；等价地，对 $M$ 做初等行变换得 $\mathrm{rank}(M)={{expr:rank(M)}}$。
 
-**步骤 3：** 若 $\mathrm{rank}(M)<3$ 则线性相关（填 1），否则线性无关（填 0）。
+**步骤 3：** $\mathrm{rank}(M)<3$ 则线性相关（填 1），$\mathrm{rank}(M)=3$ 则线性无关（填 0）。
 
-**答案：** 填 {{expr:dep_cols(M)}}（0=线性无关，1=线性相关）。`,
+**答案：** 填 {{flag}}。`,
 		},
 	}
 }
@@ -66,21 +75,24 @@ func buildChapter3_8() dsl.Problem {
 	return dsl.Problem{
 		ID:      ProblemID(k),
 		Version: "bank-v1",
-		Title:   fmt.Sprintf(`设 $A={{A}}$ 为四阶方阵，填写 $\mathrm{rank}(A)$：{{blank:%s}}`, id),
+		Title:   fmt.Sprintf(`向量组 ${{cols}}$ 的秩 $R\{\alpha_1,\alpha_2,\alpha_3,\alpha_4\}=$ {{blank:%s}}`, id),
 		Variables: map[string]dsl.Variable{
-			"A": {Kind: "matrix", Rows: 4, Cols: 4, Generator: map[string]interface{}{"rule": "range", "min": -4, "max": 4}},
+			// 与原题一致：A=L·U 构造，秩为 2 或 3；α_i^T 为 A 的第 i 行。
+			"A": {Kind: "matrix", Rows: 4, Cols: 4, Generator: map[string]interface{}{"rule": "ch34_rank_r_lu", "rank_set": []interface{}{2, 3}, "pivot_unit": false, "u_min": -4, "u_max": 4, "l_min": -2, "l_max": 2, "entry_max": 20, "echelon_var": "U", "no_parallel": true, "l_first_nonzero": true}},
 		},
-		Derived: map[string]string{"r": "rank(A)"},
-		Render:  map[string]string{"A": "A"},
+		Derived: map[string]string{"r": "rank(A)", "At": "transpose(A)", "cols": `ch34_cols_title(At,\alpha)`, "Ue": "smmul(1,U)"},
+		Render:  map[string]string{"cols": "cols"},
 		Answer:  dsl.AnswerSchema{FieldDefs: []dsl.AnswerFieldDef{{ID: id, Expr: "r"}}},
 		Meta: map[string]interface{}{
-			"solution_zh": `**解题思路：** 矩阵的秩等于其行阶梯形中非零行的个数。
+			"solution_zh": `**解题思路：** 向量组的秩等于以它们为行（或列）构成的矩阵的秩；初等行变换不改变秩，化成行阶梯形后数非零行即可。
 
-**步骤 1：** 给定四阶方阵 $A=\begin{bmatrix}{{expr:mget(A,1,1)}}&{{expr:mget(A,1,2)}}&{{expr:mget(A,1,3)}}&{{expr:mget(A,1,4)}}\\{{expr:mget(A,2,1)}}&{{expr:mget(A,2,2)}}&{{expr:mget(A,2,3)}}&{{expr:mget(A,2,4)}}\\{{expr:mget(A,3,1)}}&{{expr:mget(A,3,2)}}&{{expr:mget(A,3,3)}}&{{expr:mget(A,3,4)}}\\{{expr:mget(A,4,1)}}&{{expr:mget(A,4,2)}}&{{expr:mget(A,4,3)}}&{{expr:mget(A,4,4)}}\end{bmatrix}$。
+**步骤 1：** 以 $\alpha_1^T,\ldots,\alpha_4^T$ 为行构成矩阵
+$$A={{A}}$$
 
-**步骤 2：** 对 $A$ 做初等行变换化为行阶梯形。非零行的个数即为矩阵的秩。
+**步骤 2：** 用第 1 行消去下面各行的首元，再用新的第 2 行继续消元（各步倍数都是整数），得到行阶梯形
+$$A\to{{Ue}}$$
 
-**步骤 3：** $\mathrm{rank}(A)={{r}}$。`,
+**步骤 3：** 非零行有 {{r}} 行，故 $R\{\alpha_1,\alpha_2,\alpha_3,\alpha_4\}={{r}}$。`,
 		},
 	}
 }
@@ -91,21 +103,23 @@ func buildChapter3_9() dsl.Problem {
 	return dsl.Problem{
 		ID:      ProblemID(k),
 		Version: "bank-v1",
-		Title:   fmt.Sprintf(`设 $A={{A}}$，填写矩阵的秩 $\mathrm{rank}(A)$：{{blank:%s}}`, id),
+		Title:   fmt.Sprintf(`已知矩阵 $A={{A}}$，则 $A$ 的秩 $R(A)=$ {{blank:%s}}`, id),
 		Variables: map[string]dsl.Variable{
-			"A": {Kind: "matrix", Rows: 4, Cols: 4, Generator: map[string]interface{}{"rule": "range", "min": -5, "max": 5}},
+			// 与原题一致：A=L·U 构造，秩为 2 或 3，消元倍数为整数。
+			"A": {Kind: "matrix", Rows: 4, Cols: 4, Generator: map[string]interface{}{"rule": "ch34_rank_r_lu", "rank_set": []interface{}{2, 3}, "pivot_unit": false, "u_min": -5, "u_max": 5, "l_min": -3, "l_max": 3, "entry_max": 30, "echelon_var": "U", "no_parallel": true, "l_first_nonzero": true}},
 		},
-		Derived: map[string]string{"r": "rank(A)"},
+		Derived: map[string]string{"r": "rank(A)", "Ue": "smmul(1,U)"},
 		Render:  map[string]string{"A": "A"},
 		Answer:  dsl.AnswerSchema{FieldDefs: []dsl.AnswerFieldDef{{ID: id, Expr: "r"}}},
 		Meta: map[string]interface{}{
-			"solution_zh": `**解题思路：** 矩阵的秩等于行阶梯形中非零行的个数。
+			"solution_zh": `**解题思路：** 初等行变换不改变矩阵的秩；化为行阶梯形后，非零行的个数就是秩。本题各行都是前几行的整数倍组合加上新的行，消元时倍数都是整数。
 
-**步骤 1：** $A=\begin{bmatrix}{{expr:mget(A,1,1)}}&{{expr:mget(A,1,2)}}&{{expr:mget(A,1,3)}}&{{expr:mget(A,1,4)}}\\{{expr:mget(A,2,1)}}&{{expr:mget(A,2,2)}}&{{expr:mget(A,2,3)}}&{{expr:mget(A,2,4)}}\\{{expr:mget(A,3,1)}}&{{expr:mget(A,3,2)}}&{{expr:mget(A,3,3)}}&{{expr:mget(A,3,4)}}\\{{expr:mget(A,4,1)}}&{{expr:mget(A,4,2)}}&{{expr:mget(A,4,3)}}&{{expr:mget(A,4,4)}}\end{bmatrix}$。
+**步骤 1：** $A={{A}}$。
 
-**步骤 2：** 通过初等行变换将 $A$ 化为行阶梯形，统计非零行个数。
+**步骤 2：** 用第 1 行消去下面各行的首元，再用新的第 2 行继续消元，得到行阶梯形
+$$A\to{{Ue}}$$
 
-**步骤 3：** $\mathrm{rank}(A)={{r}}$。`,
+**步骤 3：** 非零行有 {{r}} 行，故 $R(A)={{r}}$。`,
 		},
 	}
 }
@@ -116,31 +130,31 @@ func buildChapter3_10() dsl.Problem {
 	return dsl.Problem{
 		ID:      ProblemID(k),
 		Version: "bank-v1",
-		Title:   fmt.Sprintf(`设 $A=(\alpha_1,\alpha_2,\alpha_3)= {{A}}$，$B=(2\alpha_1+\alpha_2+3\alpha_3,\;-2\alpha_2+6\alpha_3,\;5\alpha_2+5\alpha_3)$，已知 $|A|={{detA}}$，填写 $|B|$：{{blank:%s}}`, id),
+		Title:   fmt.Sprintf(`设矩阵 $A=(\alpha_1,\alpha_2,\alpha_3)$，$B=({{c1}},\;{{c2}},\;{{c3}})$，其中 $\alpha_1,\alpha_2,\alpha_3$ 都是 3 维列向量，且 $|A|={{detA}}$，则 $|B|=$ {{blank:%s}}`, id),
 		Variables: map[string]dsl.Variable{
-			"A": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "full_rank", "min": -3, "max": 3}},
-			"C": {Kind: "matrix", Rows: 3, Cols: 3, Fixed: [][]interface{}{{2, 1, 3}, {0, -2, 6}, {0, 5, 5}}},
+			// 与原题一致：只给 |A|，不给 A；C 的第 1 行为 (c,0,0)，|C|=c·|2×2 块|。
+			"detA": {Kind: "scalar", Generator: map[string]interface{}{"rule": "from_set", "set": []interface{}{-5, -4, -3, -2, -1, 1, 2, 3, 4, 5}}},
+			"C":    {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "ch34_block_lower_3x3", "c_max": 3, "min": -6, "max": 6, "block_det_max": 50}},
 		},
 		Derived: map[string]string{
-			"detA": "det(A)",
 			"detC": "det(C)",
 			"detB": "scmul(detA,detC)",
+			"c1":   `ch34_combo(C,1,\alpha)`,
+			"c2":   `ch34_combo(C,2,\alpha)`,
+			"c3":   `ch34_combo(C,3,\alpha)`,
 		},
-		Render: map[string]string{"A": "A", "detA": "detA"},
+		Render: map[string]string{"detA": "detA", "c1": "c1", "c2": "c2", "c3": "c3"},
 		Answer: dsl.AnswerSchema{FieldDefs: []dsl.AnswerFieldDef{{ID: id, Expr: "detB"}}},
 		Meta: map[string]interface{}{
-			"solution_zh": `**解题思路：** $B$ 的各列是 $A$ 各列的线性组合，即 $B=AC$，故 $|B|=|A|\cdot|C|$。
+			"solution_zh": `**解题思路：** $B$ 的每一列都是 $\alpha_1,\alpha_2,\alpha_3$ 的线性组合，把组合系数按列排成 $C$，则 $B=AC$，于是 $|B|=|A|\cdot|C|$，不需要知道 $A$ 本身。
 
-**步骤 1：** 写出组合矩阵 $C$。因为 $B$ 的第 1 列为 $2\alpha_1+\alpha_2+3\alpha_3$，第 2 列为 $0\alpha_1-2\alpha_2+6\alpha_3$，第 3 列为 $0\alpha_1+5\alpha_2+5\alpha_3$，所以
-$$C=\begin{bmatrix}2&0&0\\1&-2&5\\3&6&5\end{bmatrix}$$
-（注意：组合系数作为列排列，即 $B=(\alpha_1,\alpha_2,\alpha_3)C=AC$。）
+**步骤 1：** 组合系数矩阵（第 $j$ 列为 $B$ 第 $j$ 列的系数）
+$$C={{C}}$$
 
-**步骤 2：** 计算 $\det(C)={{expr:det(C)}}$。
+**步骤 2：** $C$ 的第 1 行只有第一个元素非零，按第 1 行展开：
+$$|C|=({{expr:mget(C,1,1)}})\times\begin{vmatrix}{{expr:mget(C,2,2)}}&{{expr:mget(C,2,3)}}\\{{expr:mget(C,3,2)}}&{{expr:mget(C,3,3)}}\end{vmatrix}={{detC}}$$
 
-**步骤 3：** 已知 $|A|={{detA}}$，利用行列式乘法公式：
-$$|B|=|A|\cdot|C|=({{detA}})\times({{expr:det(C)}})={{detB}}$$
-
-**答案：** $|B|={{detB}}$。`,
+**步骤 3：** $|B|=|A|\cdot|C|=({{detA}})\times({{detC}})={{detB}}$。`,
 		},
 	}
 }
@@ -237,27 +251,28 @@ func buildChapter3_6() dsl.Problem {
 		ID:      ProblemID(k),
 		Version: "bank-v1",
 		Title: fmt.Sprintf(
-			`设 $\alpha_1,\alpha_2,\alpha_3$ 为 $M={{M}}$ 的三列（$\alpha_i$ 取 $M$ 的第 $i$ 列），$\beta={{b}}$，将 $\beta$ 表示为 $\alpha_1,\alpha_2,\alpha_3$ 的线性组合，填写系数：%s`,
+			`已知向量 $\beta={{b}}$ 可由向量组 ${{cols}}$ 线性表示，则表达式为 $\beta=k_1\alpha_1+k_2\alpha_2+k_3\alpha_3$，依次填写 $k_1,k_2,k_3$：%s`,
 			joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
-			"M": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "upper_unit", "min": -4, "max": 4}},
-			"b": {Kind: "vector", Size: 3, Generator: map[string]interface{}{"rule": "range", "min": -5, "max": 5}},
+			// 与原题一致：先定整数系数 c，再算 β=Mc；M 为一般可逆矩阵（非三角）。
+			"M": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "full_rank", "min": -4, "max": 4}},
+			"c": {Kind: "vector", Size: 3, Generator: map[string]interface{}{"rule": "range", "min": -5, "max": 5}},
 		},
-		Derived: map[string]string{"c": "solve(M,b)"},
-		Render:  map[string]string{"M": "M", "b": "b"},
+		Derived: map[string]string{"b": "M * c", "cols": `ch34_cols_title(M,\alpha)`},
+		Render:  map[string]string{"b": "b", "cols": "cols"},
 		Answer: dsl.AnswerSchema{FieldDefs: []dsl.AnswerFieldDef{
 			{ID: ids[0], Expr: "c[1]"}, {ID: ids[1], Expr: "c[2]"}, {ID: ids[2], Expr: "c[3]"},
 		}},
 		Meta: map[string]interface{}{
-			"solution_zh": `**解题思路：** 将 $\beta$ 表示为 $\alpha_1,\alpha_2,\alpha_3$ 的线性组合 $\beta=k_1\alpha_1+k_2\alpha_2+k_3\alpha_3$，等价于解线性方程组 $Mx=\beta$，其中 $M$ 的列为 $\alpha_1,\alpha_2,\alpha_3$。
+			"solution_zh": `**解题思路：** 设 $\beta=k_1\alpha_1+k_2\alpha_2+k_3\alpha_3$，即解方程组 $Mk=\beta$（$M$ 的列为 $\alpha_1,\alpha_2,\alpha_3$）。$|M|={{expr:det(M)}}\neq0$，解唯一；对增广矩阵 $(M\,|\,\beta)$ 做初等行变换即可，本题的系数是整数。
 
-**步骤 1：** $M=\begin{bmatrix}{{expr:mget(M,1,1)}}&{{expr:mget(M,1,2)}}&{{expr:mget(M,1,3)}}\\{{expr:mget(M,2,1)}}&{{expr:mget(M,2,2)}}&{{expr:mget(M,2,3)}}\\{{expr:mget(M,3,1)}}&{{expr:mget(M,3,2)}}&{{expr:mget(M,3,3)}}\end{bmatrix}$，$\beta={{b}}$。
+**步骤 1：** 增广矩阵 $(M\,|\,\beta)$，其中 $M={{M}}$，$\beta={{b}}$。
 
-**步骤 2：** 解方程组 $Mx=\beta$，即求 $x=M^{-1}\beta$。
+**步骤 2：** 消元化为行最简形，读出唯一解 $k={{c}}$。
 
-**步骤 3：** 解得 $x={{c}}$。
+**步骤 3（验算）：** $({{expr:c[1]}})\alpha_1+({{expr:c[2]}})\alpha_2+({{expr:c[3]}})\alpha_3={{b}}=\beta$。
 
-**答案：** $k_1={{Chapter3_6_1}},\;k_2={{Chapter3_6_2}},\;k_3={{Chapter3_6_3}}$，即 $\beta=({{Chapter3_6_1}})\alpha_1+({{Chapter3_6_2}})\alpha_2+({{Chapter3_6_3}})\alpha_3$。`,
+**答案：** $k_1={{expr:c[1]}},\;k_2={{expr:c[2]}},\;k_3={{expr:c[3]}}$。`,
 		},
 	}
 }
@@ -270,13 +285,14 @@ func buildChapter3_7() dsl.Problem {
 		ID:      ProblemID(k),
 		Version: "bank-v1",
 		Title: fmt.Sprintf(
-			`设 $A={{A}}$ 的四列 $\alpha_1,\alpha_2,\alpha_3,\alpha_4$，写出一个极大线性无关列组下标（1–4，从小到大，不足补 0）：%s`,
+			`向量组 ${{cols}}$ 的一个极大线性无关组为 $\alpha_{i_1},\alpha_{i_2},\ldots$，从左到右由小到大填写下标（多余的空填 0）：%s`,
 			joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
-			"A": {Kind: "matrix", Rows: 4, Cols: 4, Generator: map[string]interface{}{"rule": "range", "min": -4, "max": 4}},
+			// 与原题一致：A=L·U 构造，秩 2 或 3，主元列随机（含第 1 列），行最简形为整数。
+			"A": {Kind: "matrix", Rows: 4, Cols: 4, Generator: map[string]interface{}{"rule": "ch34_rank_r_lu", "rank_set": []interface{}{2, 3}, "pivot_unit": true, "u_min": -3, "u_max": 3, "l_min": -2, "l_max": 2, "entry_max": 20, "l_first_nonzero": true, "no_parallel": true}},
 		},
-		Derived: map[string]string{"piv": "basis_cols(A)"},
-		Render:  map[string]string{"A": "A"},
+		Derived: map[string]string{"piv": "basis_cols(A)", "R": "ch34_rref_int(A)", "cols": `ch34_cols_title(A,\alpha)`},
+		Render:  map[string]string{"cols": "cols"},
 		Answer: dsl.AnswerSchema{FieldDefs: []dsl.AnswerFieldDef{
 			{ID: ids[0], Expr: "piv[1]", Judge: j},
 			{ID: ids[1], Expr: "piv[2]", Judge: j},
@@ -284,15 +300,15 @@ func buildChapter3_7() dsl.Problem {
 			{ID: ids[3], Expr: "piv[4]", Judge: j},
 		}},
 		Meta: map[string]interface{}{
-			"solution_zh": `**解题思路：** 对 $A$ 做初等行变换化为行阶梯形，主元（pivot）所在的列即为极大线性无关列组。
+			"solution_zh": `**解题思路：** 以 $\alpha_1,\ldots,\alpha_4$ 为列作矩阵 $A$，初等行变换不改变列之间的线性关系；化成行最简形后，主元所在的列就是一个极大线性无关组，非主元列的元素直接给出它们由主元列表示的系数。
 
-**步骤 1：** $A=\begin{bmatrix}{{expr:mget(A,1,1)}}&{{expr:mget(A,1,2)}}&{{expr:mget(A,1,3)}}&{{expr:mget(A,1,4)}}\\{{expr:mget(A,2,1)}}&{{expr:mget(A,2,2)}}&{{expr:mget(A,2,3)}}&{{expr:mget(A,2,4)}}\\{{expr:mget(A,3,1)}}&{{expr:mget(A,3,2)}}&{{expr:mget(A,3,3)}}&{{expr:mget(A,3,4)}}\\{{expr:mget(A,4,1)}}&{{expr:mget(A,4,2)}}&{{expr:mget(A,4,3)}}&{{expr:mget(A,4,4)}}\end{bmatrix}$。
+**步骤 1：** $A=(\alpha_1,\alpha_2,\alpha_3,\alpha_4)={{A}}$。
 
-**步骤 2：** 对 $A$ 做初等行变换化为行阶梯形，$\mathrm{rank}(A)={{expr:rank(A)}}$。
+**步骤 2：** 初等行变换化为行最简形
+$$A\to{{R}}$$
+$\mathrm{rank}(A)={{expr:rank(A)}}$。
 
-**步骤 3：** 行阶梯形中主元所在列的下标即为极大线性无关列组的下标。
-
-**答案：** 四个空依次填写 {{Chapter3_7_1}}, {{Chapter3_7_2}}, {{Chapter3_7_3}}, {{Chapter3_7_4}}（下标为 0 的表示该位置无主元）。`,
+**步骤 3：** 主元列下标为 {{expr:piv[1]}}, {{expr:piv[2]}}, {{expr:piv[3]}}, {{expr:piv[4]}}（0 表示多余的空），对应向量即为一个极大线性无关组（答案不唯一，任何一组 {{expr:rank(A)}} 个线性无关的向量都正确）。`,
 		},
 	}
 }
@@ -316,39 +332,29 @@ func buildChapter3_3() dsl.Problem {
 		ID:      ProblemID(k),
 		Version: "bank-v1",
 		Title: fmt.Sprintf(
-			`设 $\alpha_1,\alpha_2,\alpha_3$ 为 $V={{V}}$ 的三列（$\alpha_i$ 取 $V$ 的第 $i$ 列，线性无关），对其做 Gram–Schmidt 正交化（不单位化），依次填写 $\beta_1,\beta_2,\beta_3$ 各分量（每个向量允许整体乘以非零整数不影响判分）：%s`,
+			`用 Schmidt 正交化方法将向量组 ${{cols}}$ 正交化（不单位化），所得的正交向量组为 $\beta_1,\beta_2,\beta_3$，依次填写各分量（每个向量允许整体乘以非零数不影响判分）：%s`,
 			joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
-			"V": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "full_rank", "min": -5, "max": 5}},
+			// 与原题一致：由整数正交组反推 α，正交化系数与结果 β 均为整数。
+			"V": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "gs_integral_3x3", "min": -3, "max": 3, "k_min": -3, "k_max": 3, "entry_max": 20}},
 		},
-		Render: map[string]string{"V": "V"},
-		Answer: dsl.AnswerSchema{FieldDefs: fds},
+		Derived: map[string]string{"cols": `ch34_cols_title(V,\alpha)`},
+		Render:  map[string]string{"cols": "cols"},
+		Answer:  dsl.AnswerSchema{FieldDefs: fds},
 		Meta: map[string]interface{}{
-			"solution_zh": `**解题思路：** Gram-Schmidt 正交化公式：
-$$\beta_1=\alpha_1$$
-$$\beta_2=\alpha_2-\frac{\langle\alpha_2,\beta_1\rangle}{\langle\beta_1,\beta_1\rangle}\beta_1$$
-$$\beta_3=\alpha_3-\frac{\langle\alpha_3,\beta_1\rangle}{\langle\beta_1,\beta_1\rangle}\beta_1-\frac{\langle\alpha_3,\beta_2\rangle}{\langle\beta_2,\beta_2\rangle}\beta_2$$
-其中 $\langle u,v\rangle=u_1v_1+u_2v_2+u_3v_3$ 为标准欧氏内积。
+			"solution_zh": `**解题思路：** 按 Schmidt 正交化公式
+$$\beta_1=\alpha_1,\quad \beta_2=\alpha_2-\frac{\langle\alpha_2,\beta_1\rangle}{\langle\beta_1,\beta_1\rangle}\beta_1,\quad \beta_3=\alpha_3-\frac{\langle\alpha_3,\beta_1\rangle}{\langle\beta_1,\beta_1\rangle}\beta_1-\frac{\langle\alpha_3,\beta_2\rangle}{\langle\beta_2,\beta_2\rangle}\beta_2$$
+本题数据的投影系数都是整数，计算时可以先算出系数再做整数倍的减法。
 
-**步骤 1：** $\alpha_1,\alpha_2,\alpha_3$ 为 $V=\begin{bmatrix}{{expr:mget(V,1,1)}}&{{expr:mget(V,1,2)}}&{{expr:mget(V,1,3)}}\\{{expr:mget(V,2,1)}}&{{expr:mget(V,2,2)}}&{{expr:mget(V,2,3)}}\\{{expr:mget(V,3,1)}}&{{expr:mget(V,3,2)}}&{{expr:mget(V,3,3)}}\end{bmatrix}$ 的三列：
-$$\alpha_1=\begin{bmatrix}{{expr:mget(V,1,1)}}\\{{expr:mget(V,2,1)}}\\{{expr:mget(V,3,1)}}\end{bmatrix},\quad \alpha_2=\begin{bmatrix}{{expr:mget(V,1,2)}}\\{{expr:mget(V,2,2)}}\\{{expr:mget(V,3,2)}}\end{bmatrix},\quad \alpha_3=\begin{bmatrix}{{expr:mget(V,1,3)}}\\{{expr:mget(V,2,3)}}\\{{expr:mget(V,3,3)}}\end{bmatrix}$$
+**步骤 1：** $\beta_1=\alpha_1=({{expr:gs_comp(V,1,1)}},{{expr:gs_comp(V,1,2)}},{{expr:gs_comp(V,1,3)}})^T$，$\langle\beta_1,\beta_1\rangle=({{expr:gs_comp(V,1,1)}})^2+({{expr:gs_comp(V,1,2)}})^2+({{expr:gs_comp(V,1,3)}})^2$。
 
-**步骤 2：** $\beta_1=\alpha_1=\begin{bmatrix}{{expr:mget(V,1,1)}}\\{{expr:mget(V,2,1)}}\\{{expr:mget(V,3,1)}}\end{bmatrix}$。
+**步骤 2：** 投影系数 $\dfrac{\langle\alpha_2,\beta_1\rangle}{\langle\beta_1,\beta_1\rangle}={{expr:ch34_gs_coef(V,2,1)}}$，故
+$$\beta_2=\alpha_2-({{expr:ch34_gs_coef(V,2,1)}})\beta_1=({{expr:gs_comp(V,2,1)}},{{expr:gs_comp(V,2,2)}},{{expr:gs_comp(V,2,3)}})^T$$
 
-**步骤 3：** 计算 $\beta_2=\alpha_2-\dfrac{\langle\alpha_2,\beta_1\rangle}{\langle\beta_1,\beta_1\rangle}\beta_1$：
-- $\langle\alpha_2,\beta_1\rangle = ({{expr:mget(V,1,2)}})\times({{expr:mget(V,1,1)}})+({{expr:mget(V,2,2)}})\times({{expr:mget(V,2,1)}})+({{expr:mget(V,3,2)}})\times({{expr:mget(V,3,1)}})$
-- $\langle\beta_1,\beta_1\rangle = ({{expr:mget(V,1,1)}})^2+({{expr:mget(V,2,1)}})^2+({{expr:mget(V,3,1)}})^2$
-- $\beta_2=\begin{bmatrix}{{expr:gs_comp(V,2,1)}}\\{{expr:gs_comp(V,2,2)}}\\{{expr:gs_comp(V,2,3)}}\end{bmatrix}$。
+**步骤 3：** 投影系数 $\dfrac{\langle\alpha_3,\beta_1\rangle}{\langle\beta_1,\beta_1\rangle}={{expr:ch34_gs_coef(V,3,1)}}$，$\dfrac{\langle\alpha_3,\beta_2\rangle}{\langle\beta_2,\beta_2\rangle}={{expr:ch34_gs_coef(V,3,2)}}$，故
+$$\beta_3=\alpha_3-({{expr:ch34_gs_coef(V,3,1)}})\beta_1-({{expr:ch34_gs_coef(V,3,2)}})\beta_2=({{expr:gs_comp(V,3,1)}},{{expr:gs_comp(V,3,2)}},{{expr:gs_comp(V,3,3)}})^T$$
 
-**步骤 4：** 计算 $\beta_3=\alpha_3-\dfrac{\langle\alpha_3,\beta_1\rangle}{\langle\beta_1,\beta_1\rangle}\beta_1-\dfrac{\langle\alpha_3,\beta_2\rangle}{\langle\beta_2,\beta_2\rangle}\beta_2$：
-- $\langle\alpha_3,\beta_1\rangle = ({{expr:mget(V,1,3)}})\times({{expr:mget(V,1,1)}})+({{expr:mget(V,2,3)}})\times({{expr:mget(V,2,1)}})+({{expr:mget(V,3,3)}})\times({{expr:mget(V,3,1)}})$
-- $\langle\alpha_3,\beta_2\rangle$ 为 $\alpha_3$ 与 $\beta_2$ 的标准内积
-- $\beta_3=\begin{bmatrix}{{expr:gs_comp(V,3,1)}}\\{{expr:gs_comp(V,3,2)}}\\{{expr:gs_comp(V,3,3)}}\end{bmatrix}$。
-
-**答案：** 
-$\beta_1=\begin{bmatrix}{{expr:gs_comp(V,1,1)}}\\{{expr:gs_comp(V,1,2)}}\\{{expr:gs_comp(V,1,3)}}\end{bmatrix}$,
-$\beta_2=\begin{bmatrix}{{expr:gs_comp(V,2,1)}}\\{{expr:gs_comp(V,2,2)}}\\{{expr:gs_comp(V,2,3)}}\end{bmatrix}$,
-$\beta_3=\begin{bmatrix}{{expr:gs_comp(V,3,1)}}\\{{expr:gs_comp(V,3,2)}}\\{{expr:gs_comp(V,3,3)}}\end{bmatrix}$。`,
+**步骤 4（验算）：** $\beta_1,\beta_2,\beta_3$ 两两内积为 0。`,
 		},
 	}
 }
@@ -356,32 +362,33 @@ $\beta_3=\begin{bmatrix}{{expr:gs_comp(V,3,1)}}\\{{expr:gs_comp(V,3,2)}}\\{{expr
 func buildChapter3_11() dsl.Problem {
 	k := "Chapter3_11"
 	ids := BlankIDs(k, 24)
-	jb := &dsl.AnswerJudgeSpec{Kind: "sorted_basis_columns", BasisGroup: "bc311", MatrixVar: "V", Ncols: 4}
+	// (3)(4) 联合判分：任选一组合法的极大无关组，并用它正确表示其余向量即判对。
+	jr := &dsl.AnswerJudgeSpec{Kind: "basis_representation", BasisGroup: "rep311", MatrixVar: "V", Ncols: 4}
 	fds := []dsl.AnswerFieldDef{
 		{ID: ids[0], Expr: "rank(V)"},
 		{ID: ids[1], Expr: "ranklt(V,4)"},
-		{ID: ids[2], Expr: "piv[1]", Judge: jb},
-		{ID: ids[3], Expr: "piv[2]", Judge: jb},
-		{ID: ids[4], Expr: "piv[3]", Judge: jb},
-		{ID: ids[5], Expr: "piv[4]", Judge: jb},
-		{ID: ids[6], Expr: "lhs4"},
-		{ID: ids[7], Expr: "vcoef123(V,4,1)"},
-		{ID: ids[8], Expr: "one1"},
-		{ID: ids[9], Expr: "vcoef123(V,4,2)"},
-		{ID: ids[10], Expr: "two2"},
-		{ID: ids[11], Expr: "vcoef123(V,4,3)"},
-		{ID: ids[12], Expr: "thr3"},
-		{ID: ids[13], Expr: "zero()"},
-		{ID: ids[14], Expr: "zero()"},
+		{ID: ids[2], Expr: "piv[1]", Judge: jr},
+		{ID: ids[3], Expr: "piv[2]", Judge: jr},
+		{ID: ids[4], Expr: "piv[3]", Judge: jr},
+		{ID: ids[5], Expr: "piv[4]", Judge: jr},
+		{ID: ids[6], Expr: "lhs4", Judge: jr},
+		{ID: ids[7], Expr: "vcoef123(V,4,1)", Judge: jr},
+		{ID: ids[8], Expr: "one1", Judge: jr},
+		{ID: ids[9], Expr: "vcoef123(V,4,2)", Judge: jr},
+		{ID: ids[10], Expr: "two2", Judge: jr},
+		{ID: ids[11], Expr: "vcoef123(V,4,3)", Judge: jr},
+		{ID: ids[12], Expr: "thr3", Judge: jr},
+		{ID: ids[13], Expr: "zero()", Judge: jr},
+		{ID: ids[14], Expr: "zero()", Judge: jr},
 	}
 	for i := 15; i < 24; i++ {
-		fds = append(fds, dsl.AnswerFieldDef{ID: ids[i], Expr: "zero()"})
+		fds = append(fds, dsl.AnswerFieldDef{ID: ids[i], Expr: "zero()", Judge: jr})
 	}
 	return dsl.Problem{
 		ID:      ProblemID(k),
 		Version: "bank-v1",
 		Title: fmt.Sprintf(
-			`设 $V={{V}}$ 的四列为 $\alpha_1,\ldots,\alpha_4\in\mathbb{R}^4$，且 $\mathrm{rank}(V)=3$、$\alpha_4$ 可由 $\alpha_1,\alpha_2,\alpha_3$ 线性表示。填写秩、相关性、极大无关组列标及 $\alpha_4$ 的表示系数（其余空填 0）：%s`,
+			`已知 ${{cols}}$，求：(1) 向量组的秩；(2) 线性相关性（相关填 1，无关填 0）；(3) 一个极大线性无关组的下标（由小到大）；(4) 将其余向量用此极大无关组线性表示，依次填写被表示向量下标、各项系数与对应下标（多余的空填 0）：%s`,
 			joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
 			"V":    {Kind: "matrix", Rows: 4, Cols: 4, Generator: map[string]interface{}{"rule": "rank334_last_dep", "min": -4, "max": 4}},
@@ -390,8 +397,8 @@ func buildChapter3_11() dsl.Problem {
 			"two2": {Kind: "scalar", Fixed: 2},
 			"thr3": {Kind: "scalar", Fixed: 3},
 		},
-		Derived: map[string]string{"piv": "basis_cols(V)"},
-		Render:  map[string]string{"V": "V"},
+		Derived: map[string]string{"piv": "basis_cols(V)", "cols": `ch34_cols_title(V,\alpha)`},
+		Render:  map[string]string{"cols": "cols"},
 		Answer:  dsl.AnswerSchema{FieldDefs: fds},
 		Meta: map[string]interface{}{
 			"solution_zh": `**解题思路：** 本题综合运用矩阵的秩、向量组的线性相关性、极大线性无关组、线性表示四个核心概念。

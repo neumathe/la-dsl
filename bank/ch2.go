@@ -45,30 +45,30 @@ func buildChapter2_4_1() dsl.Problem {
 
 func buildChapter2_4_2() dsl.Problem {
 	k := "Chapter2_4_2"
+	fds := MatrixFieldDefsSquare(k, 4, "Inv", "A^{-1}")
+	for i := range fds {
+		// A^{-1} 含分数 1/a，按有理数取值（mget 只支持整数矩阵）。
+		fds[i].Expr = fmt.Sprintf("c12_invq(A,%d,%d)", i/4+1, i%4+1)
+	}
 	return dsl.Problem{
 		ID:      ProblemID(k),
 		Version: "bank-v1",
-		Title:   fmt.Sprintf(`设 $A={{A}}$，则 $A^{-1}$ 为：%s`, invTitlePlaceholders(k, 4)),
+		Title:   fmt.Sprintf(`设 $A={{A}}$，则 $A^{-1}$ 为（可填分数，如 a/b）：%s`, invTitlePlaceholders(k, 4)),
 		Variables: map[string]dsl.Variable{
-			"A": {Kind: "matrix", Rows: 4, Cols: 4, Generator: map[string]interface{}{"rule": "lower_unit", "min": -3, "max": 3}},
+			// 与原题一致：A=diag(a, M) 分块对角，det M=1，A^{-1}=diag(1/a, M^{-1})。
+			"A": {Kind: "matrix", Rows: 4, Cols: 4, Generator: map[string]interface{}{"rule": "ch12_blockdiag_1_3", "a_max": 5, "m_max": 2, "inv_max": 30}},
 		},
-		Derived: map[string]string{"Inv": "inv(A)"},
-		Render:  map[string]string{"A": "A"},
-		Answer:  dsl.AnswerSchema{FieldDefs: MatrixFieldDefsSquare(k, 4, "Inv", "A^{-1}")},
+		Render: map[string]string{"A": "A"},
+		Answer: dsl.AnswerSchema{FieldDefs: fds},
 		Meta: map[string]interface{}{
-			"solution_zh": `**解题思路：** 四阶下三角单位矩阵求逆——初等行变换法 $(A|E)\to(E|A^{-1})$。
+			"solution_zh": `**解题思路：** $A$ 第 1 行、第 1 列除 $a_{11}$ 外全为 0，是分块对角矩阵 $A=\begin{bmatrix}a&O\\O&M\end{bmatrix}$，其中 $a={{expr:c12_a}}$，$M={{expr:c12_M}}$。分块对角矩阵的逆等于各块分别求逆：$A^{-1}=\begin{bmatrix}a^{-1}&O\\O&M^{-1}\end{bmatrix}$。
 
-**步骤 1：** 写出矩阵 $A=\begin{bmatrix}{{expr:mget(A,1,1)}}&{{expr:mget(A,1,2)}}&{{expr:mget(A,1,3)}}&{{expr:mget(A,1,4)}}\\{{expr:mget(A,2,1)}}&{{expr:mget(A,2,2)}}&{{expr:mget(A,2,3)}}&{{expr:mget(A,2,4)}}\\{{expr:mget(A,3,1)}}&{{expr:mget(A,3,2)}}&{{expr:mget(A,3,3)}}&{{expr:mget(A,3,4)}}\\{{expr:mget(A,4,1)}}&{{expr:mget(A,4,2)}}&{{expr:mget(A,4,3)}}&{{expr:mget(A,4,4)}}\end{bmatrix}$，构造 $4\times 8$ 增广矩阵 $(A|E)$。
+**步骤 1：** $a^{-1}=\dfrac{1}{{{expr:c12_a}}}$。
 
-**步骤 2：** 由于 $A$ 为下三角单位矩阵（对角元全为 1，上三角全为 0），消元过程自下而上：
-- 先消第 4 列下三角：第 4 行已是主元行，无需消；
-- 消第 3 列：以第 3 行为主元行，用其消去第 4 行的第 3 列元素 $a_{43}=({{expr:mget(A,4,3)}})$，即第 4 行减去相应倍数的第 3 行使 $(4,3)$ 元化为 0；
-- 消第 2 列：第 4 行加适当倍数消 $(4,2)$ 元，第 3 行加适当倍数消 $(3,2)$ 元；
-- 消第 1 列：第 4、3、2 行分别加适当倍数消去第 1 列非对角元。
+**步骤 2：** 对三阶块 $M$ 做初等行变换 $(M\,|\,E)\to(E\,|\,M^{-1})$（$\det M=1$，逆矩阵为整数矩阵）：$M^{-1}={{expr:c12_Minv}}$。可验证 $MM^{-1}={{expr:matmul(c12_M,c12_Minv)}}=E$。
 
-**步骤 3：** 左半化为 $I_4$ 后，右半即为 $A^{-1}={{Inv}}$。
-
-**步骤 4：** 验证 $AA^{-1}={{expr:matmul(A,Inv)}}=I_4$。`,
+**步骤 3：** 拼回分块对角：
+$$A^{-1}={{expr:c12_invq_tex(A)}}$$`,
 		},
 	}
 }
@@ -187,34 +187,21 @@ func buildChapter2_6() dsl.Problem {
 	return dsl.Problem{
 		ID:      ProblemID(k),
 		Version: "bank-v1",
-		Title:   fmt.Sprintf(`设 $A={{A}}$，$B$ 满足 $AB=3A-B$，填写 $\det(B)$：{{blank:%s}}`, id),
+		Title:   fmt.Sprintf(`设 $A={{A}}$，$B$ 满足 $AB=3A-B$，填写 $\det(B)$（可填分数，如 a/b）：{{blank:%s}}`, id),
 		Variables: map[string]dsl.Variable{
-			"U": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "upper_unit", "min": -3, "max": 3}},
-			"L": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "lower_unit", "min": -3, "max": 3}},
-			"I": {Kind: "matrix", Rows: 3, Cols: 3, Fixed: [][]interface{}{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}},
-		},
-		Derived: map[string]string{
-			"ApI":    "matmul(U,L)",
-			"A":      "matsub(ApI,I)",
-			"invApI": "inv(ApI)",
-			"3A":     "smmul(3,A)",
-			"B":      "matmul(invApI,3A)",
-			"detB":   "det(B)",
+			// 与原题一致：A 第 1 行为 (a,0,0)，|A| 与 |A+E| 都按第 1 行展开；|B|=27|A|/|A+E|，可为分数。
+			"A": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "ch12_ab_kab", "k": 3, "a_max": 3, "entry_max": 4}},
 		},
 		Render: map[string]string{"A": "A"},
-		Answer: dsl.AnswerSchema{FieldDefs: []dsl.AnswerFieldDef{{ID: id, Expr: "detB"}}},
+		Answer: dsl.AnswerSchema{FieldDefs: []dsl.AnswerFieldDef{{ID: id, Expr: "c12_detB"}}},
 		Meta: map[string]interface{}{
-			"solution_zh": `**解题思路：** 将矩阵方程 $AB=3A-B$ 化为 $(A+I)B=3A$，左乘 $(A+I)^{-1}$ 解出 $B$，再取行列式。
+			"solution_zh": `**解题思路：** 不必求出 $B$。由 $AB=3A-B$ 得 $(A+E)B=3A$，两边取行列式：$|A+E|\,|B|=3^3|A|$，即 $|B|=\dfrac{27|A|}{|A+E|}$。$A$ 的第 1 行只有 $a_{11}$ 非零，$|A|$、$|A+E|$ 都按第 1 行展开。
 
-**步骤 1：** $AB=3A-B$ 移项得 $AB+B=3A$，提取 $B$：$(A+I)B=3A$。
+**步骤 1：** $|A|=({{expr:c12_a}})\cdot\begin{vmatrix}{{expr:mget(A,2,2)}}&{{expr:mget(A,2,3)}}\\{{expr:mget(A,3,2)}}&{{expr:mget(A,3,3)}}\end{vmatrix}=({{expr:c12_a}})\times({{expr:c12_detM}})={{expr:c12_detA}}$。
 
-**步骤 2：** 计算 $A+I={{ApI}}$，验证 $\det(A+I)={{expr:det(ApI)}}\neq 0$，故 $(A+I)$ 可逆。
+**步骤 2：** $A+E$ 的第 1 行为 $({{expr:c12_a1}},0,0)$，右下 2×2 块为 $M+E$（对角元各加 1），$|M+E|={{expr:c12_detMpE}}$，故 $|A+E|=({{expr:c12_a1}})\times({{expr:c12_detMpE}})={{expr:c12_detApE}}\neq0$。
 
-**步骤 3：** $(A+I)^{-1}={{invApI}}$，$3A={{3A}}$。
-
-**步骤 4：** $B=(A+I)^{-1}\cdot 3A={{expr:matmul(invApI,3A)}}={{B}}$。
-
-**步骤 5：** $\det(B)={{expr:det(B)}}={{detB}}$，即为所求。`,
+**步骤 3：** $|B|=\dfrac{27\times({{expr:c12_detA}})}{{{expr:c12_detApE}}}={{expr:c12_tex(c12_detB)}}$。`,
 		},
 	}
 }
@@ -231,24 +218,22 @@ func buildChapter2_2() dsl.Problem {
 		Version: "bank-v1",
 		Title:   fmt.Sprintf(`设 $A={{A}}$，求 $A^2$ 与 $A^5$：%s`, joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
-			"A": {Kind: "matrix", Rows: 2, Cols: 2, Generator: map[string]interface{}{"rule": "full_rank", "min": -3, "max": 3}},
+			// 与原题一致：A 秩为 1（A=uv^T），A^2=tr(A)A，A^5=tr(A)^4A；生成时保证 tr≠0 且 A^5 元素 ≤1000。
+			"A": {Kind: "matrix", Rows: 2, Cols: 2, Generator: map[string]interface{}{"rule": "ch12_rank1_trace", "min": -3, "max": 3}},
 		},
 		Derived: map[string]string{"A2": "pow(A,2)", "A5": "pow(A,5)"},
 		Render:  map[string]string{"A": "A"},
 		Answer:  dsl.AnswerSchema{FieldDefs: fds},
 		Meta: map[string]interface{}{
-			"solution_zh": `**解题思路：** 矩阵幂通过递推乘法计算：$A^2=A\cdot A$，$A^n=A^{n-1}\cdot A$。
+			"solution_zh": `**解题思路：** $\det A=({{expr:mget(A,1,1)}})\times({{expr:mget(A,2,2)}})-({{expr:mget(A,1,2)}})\times({{expr:mget(A,2,1)}})=0$，两行成比例，$A$ 的秩为 1，可写成 $A=uv^T$（列向量乘行向量）。于是
+$$A^2=u(v^Tu)v^T=\operatorname{tr}(A)\,A,\qquad A^n=\operatorname{tr}(A)^{n-1}A,$$
+不必逐次相乘。
 
-**步骤 1：** $A=\begin{bmatrix}{{expr:mget(A,1,1)}}&{{expr:mget(A,1,2)}}\\{{expr:mget(A,2,1)}}&{{expr:mget(A,2,2)}}\end{bmatrix}$。计算 $A^2=A\cdot A$：
-- $(A^2)_{11}=a_{11}^2+a_{12}a_{21}=({{expr:mget(A,1,1)}})\times({{expr:mget(A,1,1)}})+({{expr:mget(A,1,2)}})\times({{expr:mget(A,2,1)}})={{expr:mget(A2,1,1)}}$；
-- $(A^2)_{12}=a_{11}a_{12}+a_{12}a_{22}=({{expr:mget(A,1,1)}})\times({{expr:mget(A,1,2)}})+({{expr:mget(A,1,2)}})\times({{expr:mget(A,2,2)}})={{expr:mget(A2,1,2)}}$；
-- $(A^2)_{21}=a_{21}a_{11}+a_{22}a_{21}=({{expr:mget(A,2,1)}})\times({{expr:mget(A,1,1)}})+({{expr:mget(A,2,2)}})\times({{expr:mget(A,2,1)}})={{expr:mget(A2,2,1)}}$；
-- $(A^2)_{22}=a_{21}a_{12}+a_{22}^2=({{expr:mget(A,2,1)}})\times({{expr:mget(A,1,2)}})+({{expr:mget(A,2,2)}})\times({{expr:mget(A,2,2)}})={{expr:mget(A2,2,2)}}$。
-故 $A^2={{A2}}$。
+**步骤 1：** $\operatorname{tr}(A)=({{expr:mget(A,1,1)}})+({{expr:mget(A,2,2)}})={{expr:c12_tr}}$。
 
-**步骤 2：** 递推计算 $A^3=A^2\cdot A={{expr:pow(A,3)}}$，$A^4=A^3\cdot A={{expr:pow(A,4)}}$，$A^5=A^4\cdot A={{A5}}$。
+**步骤 2：** $A^2=\operatorname{tr}(A)\,A=({{expr:c12_tr}})A={{A2}}$。
 
-**步骤 3：** 最终 $A^2={{A2}}$，$A^5={{A5}}$。`,
+**步骤 3：** $A^5=\operatorname{tr}(A)^4A=({{expr:c12_tr}})^4A={{expr:c12_tr4}}A={{A5}}$。`,
 		},
 	}
 }
@@ -267,7 +252,8 @@ func buildChapter2_3() dsl.Problem {
 		Version: "bank-v1",
 		Title:   fmt.Sprintf(`设 $A={{A}}$，$P={{P}}$，求 $(P^{-1}AP)^8$ 与 $A^7$：%s`, joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
-			"A":  {Kind: "matrix", Rows: 2, Cols: 2, Generator: map[string]interface{}{"rule": "diagonalizable_2x2", "lambda_min": -4, "lambda_max": 4, "entry_min": -3, "entry_max": 3}},
+			// 与原题一致：A=kE 为数量矩阵，P^{-1}AP=A，考查可交换性而非硬算高次幂。
+			"A":  {Kind: "matrix", Rows: 2, Cols: 2, Generator: map[string]interface{}{"rule": "scalar_identity", "values": []interface{}{-2, 2}, "lambda_var": "k"}},
 			"PU": {Kind: "matrix", Rows: 2, Cols: 2, Generator: map[string]interface{}{"rule": "upper_unit", "min": -4, "max": 4}},
 			"PL": {Kind: "matrix", Rows: 2, Cols: 2, Generator: map[string]interface{}{"rule": "lower_unit", "min": -4, "max": 4}},
 		},
@@ -285,17 +271,11 @@ func buildChapter2_3() dsl.Problem {
 		Render: map[string]string{"A": "A", "P": "P"},
 		Answer: dsl.AnswerSchema{FieldDefs: fds},
 		Meta: map[string]interface{}{
-			"solution_zh": `**解题思路：** 利用相似矩阵性质 $(P^{-1}AP)^n=P^{-1}A^nP$，先算 $A^n$ 再做相似变换。
+			"solution_zh": `**解题思路：** $A={{expr:k}}E$ 是数量矩阵，与任意同阶矩阵可交换，因此 $P^{-1}AP=P^{-1}({{expr:k}}E)P={{expr:k}}E=A$，无需计算 $P^{-1}$。
 
-**步骤 1：** 先递推计算 $A$ 的各次幂。$A=\begin{bmatrix}{{expr:mget(A,1,1)}}&{{expr:mget(A,1,2)}}\\{{expr:mget(A,2,1)}}&{{expr:mget(A,2,2)}}\end{bmatrix}$，$P=\begin{bmatrix}{{expr:mget(P,1,1)}}&{{expr:mget(P,1,2)}}\\{{expr:mget(P,2,1)}}&{{expr:mget(P,2,2)}}\end{bmatrix}$。
+**步骤 1：** $(P^{-1}AP)^8=A^8=({{expr:k}}E)^8=({{expr:k}})^8E={{P_inv_A8_P}}$。
 
-**步骤 2：** 逐次计算 $A^2,A^3,\ldots,A^8={{A8}}$。
-
-**步骤 3：** 求 $P^{-1}={{InvP}}$，然后 $(P^{-1}AP)^8=P^{-1}A^8P={{P_inv_A8_P}}$。
-
-**步骤 4：** 递推计算 $A^7={{A7}}$（$A^7=A^8\cdot A^{-1}$ 或从 $A^6$ 递推）。
-
-**步骤 5：** $(P^{-1}AP)^8={{P_inv_A8_P}}$，$A^7={{A7}}$。`,
+**步骤 2：** $A^7=({{expr:k}}E)^7=({{expr:k}})^7E={{A7}}$。`,
 		},
 	}
 }

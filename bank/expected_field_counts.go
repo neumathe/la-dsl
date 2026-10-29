@@ -16,7 +16,7 @@ var ExpectedAnswerFieldCount = map[string]int{
 	"Chapter2_5_2": 21, "Chapter2_1": 16, "Chapter2_3": 8, "Chapter2_2": 8,
 	// 5dddb... Chapter 7
 	"Chapter7_7": 4, "Chapter7_4": 3, "Chapter7_5_1": 5, "Chapter7_2": 5, "Chapter7_3": 4,
-	"Chapter7_1": 1, "Chapter7_5_2": 9, "Chapter7_8": 9, "Chapter7_6": 9, "Chapter7_5_3": 5,
+	"Chapter7_1": 1, "Chapter7_5_2": 5, "Chapter7_8": 9, "Chapter7_6": 9, "Chapter7_5_3": 5,
 	"Chapter7_10": 12, "Chapter7_9": 9,
 	// 6cf42... Chapter 6
 	"Chapter6_1_2": 10, "Chapter6_1_3": 10, "Chapter6_1_1": 10, "Chapter6_5": 1,

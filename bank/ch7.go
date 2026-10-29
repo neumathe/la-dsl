@@ -18,13 +18,19 @@ func buildChapter7_7() dsl.Problem {
 		ID:      ProblemID(k),
 		Version: "bank-v1",
 		Title: fmt.Sprintf(
-			`设 $\alpha_1,\alpha_2,\alpha_3$ 为矩阵 $V={{V}}$ 的三列，求与它们都正交的一个非零向量（填 4 个分量）：%s`,
+			`与向量 $\alpha_1={{a1}},\alpha_2={{a2}},\alpha_3={{a3}}$ 都正交的非零向量是 $\lambda=$（填 4 个分量，允许整体乘以非零常数）：%s`,
 			joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
-			"V": {Kind: "matrix", Rows: 4, Cols: 3, Generator: map[string]interface{}{"rule": "full_rank", "min": -5, "max": 5}},
+			// 与原题一致：方程组 V^T w=0 的系数矩阵消元过程全是整数（V^T=L·[E|c]，det L=1）。
+			"MT": {Kind: "matrix", Rows: 3, Cols: 4, Generator: map[string]interface{}{"rule": "ch7_rank_lu", "rank": 3, "l_max": 3, "c_min": -4, "c_max": 4, "entry_max": 30}},
 		},
-		Derived: map[string]string{"MT": "transpose(V)", "w": "nullvec(MT)"},
-		Render:  map[string]string{"V": "V"},
+		Derived: map[string]string{
+			"V":  "transpose(MT)",
+			"a1": "col(V,1)", "a2": "col(V,2)", "a3": "col(V,3)",
+			"R": "ch7_rref(MT)",
+			"w": "nullvec(MT)",
+		},
+		Render: map[string]string{"a1": "a1", "a2": "a2", "a3": "a3"},
 		Answer: dsl.AnswerSchema{FieldDefs: []dsl.AnswerFieldDef{
 			{ID: ids[0], Expr: "w[1]", Judge: jw},
 			{ID: ids[1], Expr: "w[2]", Judge: jw},
@@ -32,30 +38,18 @@ func buildChapter7_7() dsl.Problem {
 			{ID: ids[3], Expr: "w[4]", Judge: jw},
 		}},
 		Meta: map[string]interface{}{
-			"solution_zh": `解题步骤：
+			"solution_zh": `**解题思路：** $\lambda$ 与 $\alpha_1,\alpha_2,\alpha_3$ 都正交，等价于 $\alpha_i^T\lambda=0$，即齐次方程组 $V^T\lambda=0$，其中 $V^T$ 的各行就是 $\alpha_1^T,\alpha_2^T,\alpha_3^T$。把系数矩阵化为行最简形即可读出基础解系。
 
-第一步：写出矩阵 V 的三列向量。V = {{V}}，即
-  α₁ = ({{expr:mget(V,1,1)}}, {{expr:mget(V,2,1)}}, {{expr:mget(V,3,1)}}, {{expr:mget(V,4,1)}})^T
-  α₂ = ({{expr:mget(V,1,2)}}, {{expr:mget(V,2,2)}}, {{expr:mget(V,3,2)}}, {{expr:mget(V,4,2)}})^T
-  α₃ = ({{expr:mget(V,1,3)}}, {{expr:mget(V,2,3)}}, {{expr:mget(V,3,3)}}, {{expr:mget(V,4,3)}})^T
+**步骤 1：** 系数矩阵 $V^T={{expr:MT}}$。
 
-第二步：求与 α₁, α₂, α₃ 都正交的非零向量 w ∈ R⁴，即满足 αᵢ · w = 0（i=1,2,3）。
-将三个正交条件写成齐次线性方程组 V^T w = 0，其中
-  V^T = {{expr:transpose(V)}}（3×4 矩阵）
+**步骤 2：** 行变换化为行最简形（本题行最简形各元素均为整数）：${{expr:R}}$。
 
-第三步：由于 V 列满秩（rank(V)=3），故 rank(V^T)=3。V^T 为 3×4 矩阵，零空间维数 = 4 − 3 = 1，即解空间为一维，存在一个自由变量。
+**步骤 3：** 前三列为主元列，$x_4$ 为自由变量。令 $x_4=1$，由行最简形第 4 列得
+$x_1=-({{expr:mget(R,1,4)}}),\ x_2=-({{expr:mget(R,2,4)}}),\ x_3=-({{expr:mget(R,3,4)}})$。
 
-第四步：对 V^T 作行初等变换化为行最简形（RREF），确定主元列和自由变量位置。令自由变量为 1，回代求得特解。
+**步骤 4：** 验证：$\lambda$ 与每个 $\alpha_i$ 的内积均为 0。
 
-第五步：求得 w = ({{expr:w}})^T，即
-  w₁ = {{expr:w[1]}}，w₂ = {{expr:w[2]}}，w₃ = {{expr:w[3]}}，w₄ = {{expr:w[4]}}
-
-第六步：验证正交性：
-  α₁ · w = {{expr:mget(V,1,1)}}·w₁ + {{expr:mget(V,2,1)}}·w₂ + {{expr:mget(V,3,1)}}·w₃ + {{expr:mget(V,4,1)}}·w₄ = 0
-  α₂ · w = {{expr:mget(V,1,2)}}·w₁ + {{expr:mget(V,2,2)}}·w₂ + {{expr:mget(V,3,2)}}·w₃ + {{expr:mget(V,4,2)}}·w₄ = 0
-  α₃ · w = {{expr:mget(V,1,3)}}·w₁ + {{expr:mget(V,2,3)}}·w₂ + {{expr:mget(V,3,3)}}·w₃ + {{expr:mget(V,4,3)}}·w₄ = 0
-
-答案：w = ({{expr:w[1]}}, {{expr:w[2]}}, {{expr:w[3]}}, {{expr:w[4]}})^T（允许整体乘以任意非零常数）`,
+**答案：** $\lambda=({{expr:w[1]}},{{expr:w[2]}},{{expr:w[3]}},{{expr:w[4]}})^T$（或其任意非零倍数）。`,
 		},
 	}
 }
@@ -67,46 +61,32 @@ func buildChapter7_4() dsl.Problem {
 		ID:      ProblemID(k),
 		Version: "bank-v1",
 		Title: fmt.Sprintf(
-			`设基矩阵 $B={{B}}$，向量 $\alpha={{a}}$，求 $\alpha$ 在基 $B$ 列下的坐标：%s`,
+			`向量空间 $\mathbb{R}^3$ 中向量 $\alpha={{a}}$ 在基 $\alpha_1={{b1}},\alpha_2={{b2}},\alpha_3={{b3}}$ 下的坐标为：%s`,
 			joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
-			"B": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "upper_unit", "min": -4, "max": 4}},
-			"a": {Kind: "vector", Size: 3, Generator: map[string]interface{}{"rule": "range", "min": -6, "max": 6}},
+			// 与原题一致：基矩阵非三角但 det=1，先定整数坐标 x 再算 α=Bx。
+			"B": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "ch7_unimodular", "max": 4}},
+			"x": {Kind: "vector", Size: 3, Generator: map[string]interface{}{"rule": "range", "min": -5, "max": 5}},
 		},
-		Derived: map[string]string{"x": "solve(B,a)"},
-		Render:  map[string]string{"B": "B", "a": "a"},
+		Derived: map[string]string{
+			"a":  "integer_solution(B,x)",
+			"b1": "col(B,1)", "b2": "col(B,2)", "b3": "col(B,3)",
+			"Bi": "inv(B)",
+		},
+		Render: map[string]string{"a": "a", "b1": "b1", "b2": "b2", "b3": "b3"},
 		Answer: dsl.AnswerSchema{FieldDefs: []dsl.AnswerFieldDef{
 			{ID: ids[0], Expr: "x[1]"}, {ID: ids[1], Expr: "x[2]"}, {ID: ids[2], Expr: "x[3]"},
 		}},
 		Meta: map[string]interface{}{
-			"solution_zh": `解题步骤：
+			"solution_zh": `**解题思路：** 设坐标为 $x=(x_1,x_2,x_3)^T$，则 $x_1\alpha_1+x_2\alpha_2+x_3\alpha_3=\alpha$，即 $Bx=\alpha$，其中 $B=(\alpha_1,\alpha_2,\alpha_3)$。本题 $|B|={{expr:det(B)}}$，所以 $B^{-1}$ 是整数矩阵，对增广矩阵 $(B\mid\alpha)$ 做行变换时只出现整数，坐标也是整数。
 
-第一步：理解题意。基矩阵 B 的三个列向量构成 R³ 的一组基。求 α 在这组基下的坐标 x = (x₁, x₂, x₃)^T，即满足 Bx = α。
+**步骤 1：** $B={{expr:B}}$，$\alpha={{expr:a}}$。
 
-第二步：写出基矩阵 B 和各列向量：
-  B = {{expr:B}}，即
-  β₁ = ({{expr:mget(B,1,1)}}, {{expr:mget(B,2,1)}}, {{expr:mget(B,3,1)}})^T
-  β₂ = ({{expr:mget(B,1,2)}}, {{expr:mget(B,2,2)}}, {{expr:mget(B,3,2)}})^T
-  β₃ = ({{expr:mget(B,1,3)}}, {{expr:mget(B,2,3)}}, {{expr:mget(B,3,3)}})^T
-  α = ({{expr:a}})
+**步骤 2：** 对 $(B\mid\alpha)$ 做初等行变换化为 $(E\mid x)$（等价于求 $B^{-1}={{expr:Bi}}$ 后计算 $x=B^{-1}\alpha$）。
 
-第三步：建立方程组 Bx = α，展开为：
-  {{expr:mget(B,1,1)}}·x₁ + {{expr:mget(B,1,2)}}·x₂ + {{expr:mget(B,1,3)}}·x₃ = {{expr:a[1]}}
-  {{expr:mget(B,2,1)}}·x₁ + {{expr:mget(B,2,2)}}·x₂ + {{expr:mget(B,2,3)}}·x₃ = {{expr:a[2]}}
-  {{expr:mget(B,3,1)}}·x₁ + {{expr:mget(B,3,2)}}·x₂ + {{expr:mget(B,3,3)}}·x₃ = {{expr:a[3]}}
+**步骤 3：** 得 $x_1={{expr:x[1]}},\ x_2={{expr:x[2]}},\ x_3={{expr:x[3]}}$。验证：$({{expr:x[1]}})\alpha_1+({{expr:x[2]}})\alpha_2+({{expr:x[3]}})\alpha_3=\alpha$。
 
-第四步：由于 B 为上三角单位对角矩阵（对角元全为 1），可用回代法求解。
-从最后一行开始：
-  第 3 行：x₃ = {{expr:a[3]}}（因为 B₃₃ = 1 且 B₃₁ = B₃₂ = 0）
-  第 2 行：x₂ + {{expr:mget(B,2,3)}}·x₃ = {{expr:a[2]}} → x₂ = {{expr:a[2]}} − {{expr:mget(B,2,3)}}·x₃
-  第 1 行：x₁ + {{expr:mget(B,1,2)}}·x₂ + {{expr:mget(B,1,3)}}·x₃ = {{expr:a[1]}} → x₁ = {{expr:a[1]}} − {{expr:mget(B,1,2)}}·x₂ − {{expr:mget(B,1,3)}}·x₃
-
-第五步：代入计算得坐标 x = ({{expr:solve(B,a)}})^T，即
-  x₁ = {{expr:x[1]}}，x₂ = {{expr:x[2]}}，x₃ = {{expr:x[3]}}
-
-第六步：验证 Bx = α：将 x 各分量代入左边，结果应等于 α。
-
-答案：x = ({{expr:x[1]}}, {{expr:x[2]}}, {{expr:x[3]}})^T`,
+**答案：** $({{expr:x[1]}},{{expr:x[2]}},{{expr:x[3]}})^T$。`,
 		},
 	}
 }
@@ -118,60 +98,41 @@ func buildChapter7_10() dsl.Problem {
 		ID:      ProblemID(k),
 		Version: "bank-v1",
 		Title: fmt.Sprintf(
-			`在 $\mathbb{R}[x]_3$ 中，由基 $1,x,x^2$ 到基 $\beta_1={{b1}},\beta_2={{b2}},\beta_3={{b3}}$ 的过渡矩阵 $P$ 及多项式 $p(x)={{px}}$ 在基 $\beta$ 下坐标（过渡矩阵第一行：{{blank:%s}} {{blank:%s}} {{blank:%s}}；第二行：{{blank:%s}} {{blank:%s}} {{blank:%s}}；第三行：{{blank:%s}} {{blank:%s}} {{blank:%s}}；坐标：{{blank:%s}} {{blank:%s}} {{blank:%s}}）`,
+			`向量空间 $\mathbb{R}[x]_3$ 中，由基 $1,x,x^2$ 到基 $\beta_1={{b1}},\beta_2={{b2}},\beta_3={{b3}}$ 的过渡矩阵为（第一行：{{blank:%s}} {{blank:%s}} {{blank:%s}}；第二行：{{blank:%s}} {{blank:%s}} {{blank:%s}}；第三行：{{blank:%s}} {{blank:%s}} {{blank:%s}}），$p(x)={{px}}$ 在基 $\beta_1,\beta_2,\beta_3$ 下的坐标为（{{blank:%s}} {{blank:%s}} {{blank:%s}}）`,
 			ids[0], ids[1], ids[2], ids[3], ids[4], ids[5], ids[6], ids[7], ids[8], ids[9], ids[10], ids[11]),
 		Variables: map[string]dsl.Variable{
-			"B": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "upper_triangular_nonzero_diag", "min": -4, "max": 4}},
-			"p": {Kind: "vector", Size: 3, Generator: map[string]interface{}{"rule": "range", "min": -4, "max": 4}},
+			// 与原题一致：β_j 的次数依次为 0,1,2，过渡矩阵是上三角；先定整数坐标 y 再算 p(x)。
+			"B": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "ch7_upper_tri", "diag_set": []interface{}{-2, -1, 1, 2}, "off_min": -2, "off_max": 2}},
+			"y": {Kind: "vector", Size: 3, Generator: map[string]interface{}{"rule": "range", "min": -3, "max": 3}},
 		},
 		Derived: map[string]string{
-			"coord": "solve(B,p)",
-			"b1":    "poly_from_matcol(B,1)",
-			"b2":    "poly_from_matcol(B,2)",
-			"b3":    "poly_from_matcol(B,3)",
-			"px":    "poly_from_vec(p)",
+			"p":  "integer_solution(B,y)",
+			"b1": "poly_from_matcol(B,1)",
+			"b2": "poly_from_matcol(B,2)",
+			"b3": "poly_from_matcol(B,3)",
+			"px": "poly_from_vec(p)",
 		},
 		Render: map[string]string{"px": "px", "b1": "b1", "b2": "b2", "b3": "b3"},
 		Answer: dsl.AnswerSchema{FieldDefs: []dsl.AnswerFieldDef{
 			{ID: ids[0], Expr: "mget(B,1,1)"}, {ID: ids[1], Expr: "mget(B,1,2)"}, {ID: ids[2], Expr: "mget(B,1,3)"},
 			{ID: ids[3], Expr: "mget(B,2,1)"}, {ID: ids[4], Expr: "mget(B,2,2)"}, {ID: ids[5], Expr: "mget(B,2,3)"},
 			{ID: ids[6], Expr: "mget(B,3,1)"}, {ID: ids[7], Expr: "mget(B,3,2)"}, {ID: ids[8], Expr: "mget(B,3,3)"},
-			{ID: ids[9], Expr: "coord[1]"}, {ID: ids[10], Expr: "coord[2]"}, {ID: ids[11], Expr: "coord[3]"},
+			{ID: ids[9], Expr: "y[1]"}, {ID: ids[10], Expr: "y[2]"}, {ID: ids[11], Expr: "y[3]"},
 		}},
 		Meta: map[string]interface{}{
-			"solution_zh": `解题步骤：
+			"solution_zh": `**解题思路：** 过渡矩阵 $P$ 满足 $(\beta_1,\beta_2,\beta_3)=(1,x,x^2)P$，第 $j$ 列就是 $\beta_j$ 的系数（按 $1,x,x^2$ 排列）。$\beta_1,\beta_2,\beta_3$ 的次数依次为 0、1、2，所以 $P$ 是上三角矩阵。$p(x)$ 在新基下的坐标 $y$ 满足 $Py=p$（$p$ 为 $p(x)$ 的系数列），从最后一个方程回代即可。
 
-第一部分：求过渡矩阵 P
+**步骤 1：** 读出各 $\beta_j$ 的系数，得 $P={{expr:B}}$。
 
-第一步：理解过渡矩阵的定义。从旧基 (1, x, x²) 到新基 (β₁, β₂, β₃) 的过渡矩阵 P 满足 (β₁, β₂, β₃) = (1, x, x²) · P。即 P 的第 j 列就是 βⱼ 在旧基 (1, x, x²) 下的坐标向量。
+**步骤 2：** $p(x)={{expr:poly_from_vec(p)}}$ 的系数列为 $p={{expr:p}}$，解 $Py=p$。
 
-第二步：将 β₁, β₂, β₃ 写成旧基下的坐标列：
-  β₁ = {{expr:poly_from_matcol(B,1)}}，坐标为 B 的第 1 列 = ({{expr:mget(B,1,1)}}, {{expr:mget(B,2,1)}}, {{expr:mget(B,3,1)}})^T
-  β₂ = {{expr:poly_from_matcol(B,2)}}，坐标为 B 的第 2 列 = ({{expr:mget(B,1,2)}}, {{expr:mget(B,2,2)}}, {{expr:mget(B,3,2)}})^T
-  β₃ = {{expr:poly_from_matcol(B,3)}}，坐标为 B 的第 3 列 = ({{expr:mget(B,1,3)}}, {{expr:mget(B,2,3)}}, {{expr:mget(B,3,3)}})^T
+**步骤 3：** 回代：$y_3=\dfrac{ {{expr:p[3]}} }{ {{expr:mget(B,3,3)}} }={{expr:y[3]}}$；
+$y_2=\dfrac{({{expr:p[2]}})-({{expr:mget(B,2,3)}})y_3}{ {{expr:mget(B,2,2)}} }={{expr:y[2]}}$；
+$y_1=\dfrac{({{expr:p[1]}})-({{expr:mget(B,1,2)}})y_2-({{expr:mget(B,1,3)}})y_3}{ {{expr:mget(B,1,1)}} }={{expr:y[1]}}$。
 
-第三步：因此过渡矩阵 P = B = {{expr:B}}：
-  P = | {{expr:mget(B,1,1)}}  {{expr:mget(B,1,2)}}  {{expr:mget(B,1,3)}} |
-      | {{expr:mget(B,2,1)}}  {{expr:mget(B,2,2)}}  {{expr:mget(B,2,3)}} |
-      | {{expr:mget(B,3,1)}}  {{expr:mget(B,3,2)}}  {{expr:mget(B,3,3)}} |
+**步骤 4：** 验证：$({{expr:y[1]}})\beta_1+({{expr:y[2]}})\beta_2+({{expr:y[3]}})\beta_3=p(x)$。
 
-第二部分：求 p(x) 在基 β 下的坐标
-
-第四步：设 p(x) 在基 β 下的坐标为 y = (y₁, y₂, y₃)^T，则 p(x) = y₁β₁ + y₂β₂ + y₃β₃。在旧基坐标下即 p = B · y，所以 y = B⁻¹p = solve(B, p)。
-
-第五步：已知 p(x) = {{expr:poly_from_vec(p)}}，对应旧基坐标向量 p = ({{expr:p[1]}}, {{expr:p[2]}}, {{expr:p[3]}})^T。解方程组 By = p。
-
-由于 B 为上三角矩阵且对角元非零（{{expr:mget(B,1,1)}}, {{expr:mget(B,2,2)}}, {{expr:mget(B,3,3)}} 均 ≠ 0），可用回代法求解：
-  从第 3 行解出 y₃ = ({{expr:p[3]}}) / {{expr:mget(B,3,3)}}
-  代入第 2 行解出 y₂
-  代入第 1 行解出 y₁
-
-第六步：解得坐标 y = ({{expr:solve(B,p)}})^T，即
-  y₁ = {{expr:coord[1]}}，y₂ = {{expr:coord[2]}}，y₃ = {{expr:coord[3]}}
-
-验证：计算 B · y 应等于 p，即 {{expr:mget(B,1,1)}}·y₁ + {{expr:mget(B,1,2)}}·y₂ + {{expr:mget(B,1,3)}}·y₃ = {{expr:p[1]}}，其余两行同理。
-
-答案：过渡矩阵 P = B（9 个元素如上），p(x) 在基 β 下坐标 = ({{expr:coord[1]}}, {{expr:coord[2]}}, {{expr:coord[3]}})^T`,
+**答案：** $P={{expr:B}}$，坐标 $({{expr:y[1]}},{{expr:y[2]}},{{expr:y[3]}})^T$。`,
 		},
 	}
 }
@@ -193,11 +154,12 @@ func buildChapter7_9() dsl.Problem {
 		ID:      ProblemID(k),
 		Version: "bank-v1",
 		Title: fmt.Sprintf(
-			`设线性变换 $T$ 在基 $\varepsilon_1,\varepsilon_2,\varepsilon_3$ 下的矩阵为 $A={{A}}$，求 $T$ 在基 ${{basis_text}}$ 下的矩阵：%s`,
+			`设线性空间 $\mathbb{R}[x]_3$ 上线性变换 $T$ 在基 $\varepsilon_1,\varepsilon_2,\varepsilon_3$ 下的矩阵为 $A={{A}}$，求 $T$ 在基 ${{basis_text}}$ 下的矩阵：%s`,
 			joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
-			"A": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "range", "min": -4, "max": 4}},
-			"P": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "upper_unit", "min": -4, "max": 4}},
+			"A": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "range", "min": -3, "max": 3}},
+			// 与原题一致：P=E_{12}(a)E_{23}(b)，p13=p12·p23，P^{-1} 稀疏。
+			"P": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "ch7_upper_unit_factored", "min": -3, "max": 3}},
 		},
 		Derived: map[string]string{
 			"basis_text": "basis_linear_combo_title(P)",
@@ -208,35 +170,19 @@ func buildChapter7_9() dsl.Problem {
 		Render: map[string]string{"A": "A", "basis_text": "basis_text"},
 		Answer: dsl.AnswerSchema{FieldDefs: fds},
 		Meta: map[string]interface{}{
-			"solution_zh": `解题步骤：
+			"solution_zh": `**解题思路：** 由新基的表达式写出过渡矩阵 $P$（第 $j$ 列是第 $j$ 个新基向量在 $\varepsilon_1,\varepsilon_2,\varepsilon_3$ 下的系数），则 $T$ 在新基下的矩阵为 $P^{-1}AP$。本题 $P$ 的 $(1,3)$ 元恰好等于 $(1,2)$ 元与 $(2,3)$ 元之积，即 $P=E_{12}(a)E_{23}(b)$ 是两个初等矩阵之积，于是 $P^{-1}=E_{23}(-b)E_{12}(-a)$ 只需把这两个元素变号、$(1,3)$ 元为 0，不必用伴随矩阵求逆。
 
-第一步：设旧基为 ε₁, ε₂, ε₃，新基为 η₁, η₂, η₃。它们的关系为 (η₁, η₂, η₃) = (ε₁, ε₂, ε₃) · P，其中过渡矩阵
-  P = {{expr:P}} = | {{expr:mget(P,1,1)}}  {{expr:mget(P,1,2)}}  {{expr:mget(P,1,3)}} |
-                   | {{expr:mget(P,2,1)}}  {{expr:mget(P,2,2)}}  {{expr:mget(P,2,3)}} |
-                   | {{expr:mget(P,3,1)}}  {{expr:mget(P,3,2)}}  {{expr:mget(P,3,3)}} |
+**步骤 1：** 过渡矩阵 $P={{expr:P}}$，其中 $a={{expr:mget(P,1,2)}}$，$b={{expr:mget(P,2,3)}}$，$ab={{expr:mget(P,1,3)}}$。
 
-第二步：线性变换 T 在旧基下的矩阵为 A = {{expr:A}}。T 在新基下的矩阵 T_new 与 A 的关系为：T_new = P⁻¹AP。
+**步骤 2：** $P^{-1}={{expr:0Pi}}$。
 
-第三步：求 P⁻¹。P 为上三角单位对角矩阵（对角元全为 1），其逆矩阵也是上三角单位对角矩阵。
-  P⁻¹ = {{expr:inv(P)}} = | {{expr:mget(0Pi,1,1)}}  {{expr:mget(0Pi,1,2)}}  {{expr:mget(0Pi,1,3)}} |
-                           | {{expr:mget(0Pi,2,1)}}  {{expr:mget(0Pi,2,2)}}  {{expr:mget(0Pi,2,3)}} |
-                           | {{expr:mget(0Pi,3,1)}}  {{expr:mget(0Pi,3,2)}}  {{expr:mget(0Pi,3,3)}} |
+**步骤 3：** $P^{-1}A={{expr:0PiA}}$。
 
-第四步：计算 P⁻¹A = {{expr:matmul(0Pi,A)}} =
-  | {{expr:mget(0PiA,1,1)}}  {{expr:mget(0PiA,1,2)}}  {{expr:mget(0PiA,1,3)}} |
-  | {{expr:mget(0PiA,2,1)}}  {{expr:mget(0PiA,2,2)}}  {{expr:mget(0PiA,2,3)}} |
-  | {{expr:mget(0PiA,3,1)}}  {{expr:mget(0PiA,3,2)}}  {{expr:mget(0PiA,3,3)}} |
+**步骤 4：** $P^{-1}AP={{expr:Tnew}}$。
 
-第五步：计算 T_new = (P⁻¹A) · P = {{expr:matmul(0PiA,P)}} =
-  | {{expr:mget(Tnew,1,1)}}  {{expr:mget(Tnew,1,2)}}  {{expr:mget(Tnew,1,3)}} |
-  | {{expr:mget(Tnew,2,1)}}  {{expr:mget(Tnew,2,2)}}  {{expr:mget(Tnew,2,3)}} |
-  | {{expr:mget(Tnew,3,1)}}  {{expr:mget(Tnew,3,2)}}  {{expr:mget(Tnew,3,3)}} |
+**步骤 5：** 检验：$\operatorname{tr}(P^{-1}AP)=\operatorname{tr}A={{expr:ch7_trace(A)}}$ 。
 
-第六步：验证相似不变量：
-  tr(A) = {{expr:mget(A,1,1)}} + {{expr:mget(A,2,2)}} + {{expr:mget(A,3,3)}}
-  tr(T_new) = {{expr:mget(Tnew,1,1)}} + {{expr:mget(Tnew,2,2)}} + {{expr:mget(Tnew,3,3)}}，应与 tr(A) 相等。
-
-答案：T 在新基下的矩阵 T_new = {{expr:matmul(0PiA,P)}}（9 个元素依次填入）`,
+**答案：** $P^{-1}AP={{expr:Tnew}}$。`,
 		},
 	}
 }
@@ -331,14 +277,19 @@ func buildChapter7_3() dsl.Problem {
 		ID:      ProblemID(k),
 		Version: "bank-v1",
 		Title: fmt.Sprintf(
-			`线性空间 $\mathbb{R}^{2\times2}$ 中，将 $2\times2$ 矩阵的元素按行依次排列可看作 $\mathbb{R}^4$ 中的向量。元素 $\alpha={{a}}$ 在基 $B={{B}}$ 各列下的坐标：%s`,
+			`线性空间 $\mathbb{R}^{2\times2}$ 中元素 $A={{MA}}$ 在基 $B_1={{M1}},B_2={{M2}},B_3={{M3}},B_4={{M4}}$ 下的坐标为：%s`,
 			joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
-			"B": {Kind: "matrix", Rows: 4, Cols: 4, Generator: map[string]interface{}{"rule": "upper_unit", "min": -4, "max": 4}},
-			"a": {Kind: "vector", Size: 4, Generator: map[string]interface{}{"rule": "range", "min": -6, "max": 6}},
+			// 与原题一致：按行拉直后基矩阵为上三角（对角元非零），先定整数坐标 x 再算 A。
+			"B": {Kind: "matrix", Rows: 4, Cols: 4, Generator: map[string]interface{}{"rule": "ch7_upper_tri", "diag_set": []interface{}{-4, -3, -2, -1, 1, 2, 3, 4}, "off_min": -2, "off_max": 2}},
+			"x": {Kind: "vector", Size: 4, Generator: map[string]interface{}{"rule": "range", "min": -5, "max": 5}},
 		},
-		Derived: map[string]string{"x": "solve(B,a)"},
-		Render:  map[string]string{"B": "B", "a": "a"},
+		Derived: map[string]string{
+			"a":  "integer_solution(B,x)",
+			"MA": "ch7_mat22_vec(a)",
+			"M1": "ch7_mat22_col(B,1)", "M2": "ch7_mat22_col(B,2)", "M3": "ch7_mat22_col(B,3)", "M4": "ch7_mat22_col(B,4)",
+		},
+		Render: map[string]string{"MA": "MA", "M1": "M1", "M2": "M2", "M3": "M3", "M4": "M4"},
 		Answer: dsl.AnswerSchema{FieldDefs: []dsl.AnswerFieldDef{
 			{ID: ids[0], Expr: "x[1]"},
 			{ID: ids[1], Expr: "x[2]"},
@@ -346,164 +297,32 @@ func buildChapter7_3() dsl.Problem {
 			{ID: ids[3], Expr: "x[4]"},
 		}},
 		Meta: map[string]interface{}{
-			"solution_zh": `解题步骤：
+			"solution_zh": `**解题思路：** 把 $2\times2$ 矩阵 $\begin{bmatrix}a&b\\c&d\end{bmatrix}$ 按行拉直成 $(a,b,c,d)^T$，$\mathbb{R}^{2\times2}$ 就化为 $\mathbb{R}^4$。设坐标为 $x$，则 $x_1B_1+x_2B_2+x_3B_3+x_4B_4=A$ 化为 $Bx=\alpha$。本题的基矩阵 $B$ 是上三角矩阵，从最后一个方程开始回代即可。
 
-第一步：将 R^{2×2} 中的矩阵按行展开为 R⁴ 中的向量。即 2×2 矩阵 [[a,b],[c,d]] 对应 R⁴ 中的向量 (a, b, c, d)^T。
-  α = ({{expr:a[1]}}, {{expr:a[2]}}, {{expr:a[3]}}, {{expr:a[4]}})^T
+**步骤 1：** 拉直后 $B=(B_1,B_2,B_3,B_4)={{expr:B}}$，$\alpha={{expr:a}}$。
 
-第二步：基矩阵 B 的四列 β₁, β₂, β₃, β₄ 构成 R⁴ 的一组基。
-  B = {{expr:B}}，即
-  β₁ = ({{expr:mget(B,1,1)}}, {{expr:mget(B,2,1)}}, {{expr:mget(B,3,1)}}, {{expr:mget(B,4,1)}})^T
-  β₂ = ({{expr:mget(B,1,2)}}, {{expr:mget(B,2,2)}}, {{expr:mget(B,3,2)}}, {{expr:mget(B,4,2)}})^T
-  β₃ = ({{expr:mget(B,1,3)}}, {{expr:mget(B,2,3)}}, {{expr:mget(B,3,3)}}, {{expr:mget(B,4,3)}})^T
-  β₄ = ({{expr:mget(B,1,4)}}, {{expr:mget(B,2,4)}}, {{expr:mget(B,3,4)}}, {{expr:mget(B,4,4)}})^T
+**步骤 2：** 由第 4 个方程：$x_4=\dfrac{ {{expr:a[4]}} }{ {{expr:mget(B,4,4)}} }={{expr:x[4]}}$。
 
-B 为上三角单位对角矩阵，det(B) = 1 ≠ 0，故 B 可逆，四列确实构成 R⁴ 的基。
+**步骤 3：** 由第 3 个方程：$x_3=\dfrac{({{expr:a[3]}})-({{expr:mget(B,3,4)}})x_4}{ {{expr:mget(B,3,3)}} }={{expr:x[3]}}$。
 
-第三步：求 α 在基 B 下的坐标 x = (x₁, x₂, x₃, x₄)^T，即满足 Bx = α：
-  {{expr:mget(B,1,1)}}·x₁ + {{expr:mget(B,1,2)}}·x₂ + {{expr:mget(B,1,3)}}·x₃ + {{expr:mget(B,1,4)}}·x₄ = {{expr:a[1]}}
-  {{expr:mget(B,2,1)}}·x₁ + {{expr:mget(B,2,2)}}·x₂ + {{expr:mget(B,2,3)}}·x₃ + {{expr:mget(B,2,4)}}·x₄ = {{expr:a[2]}}
-  {{expr:mget(B,3,1)}}·x₁ + {{expr:mget(B,3,2)}}·x₂ + {{expr:mget(B,3,3)}}·x₃ + {{expr:mget(B,3,4)}}·x₄ = {{expr:a[3]}}
-  {{expr:mget(B,4,1)}}·x₁ + {{expr:mget(B,4,2)}}·x₂ + {{expr:mget(B,4,3)}}·x₃ + {{expr:mget(B,4,4)}}·x₄ = {{expr:a[4]}}
+**步骤 4：** 由第 2 个方程：$x_2=\dfrac{({{expr:a[2]}})-({{expr:mget(B,2,3)}})x_3-({{expr:mget(B,2,4)}})x_4}{ {{expr:mget(B,2,2)}} }={{expr:x[2]}}$。
 
-第四步：由于 B 为上三角单位对角矩阵（对角元全为 1，下三角全为 0），用回代法从第 4 行开始：
-  第 4 行：x₄ = {{expr:a[4]}}（B 第 4 行仅有对角元为 1）
-  第 3 行：x₃ + {{expr:mget(B,3,4)}}·x₄ = {{expr:a[3]}} → x₃ = {{expr:a[3]}} − {{expr:mget(B,3,4)}}·x₄
-  第 2 行：x₂ + {{expr:mget(B,2,3)}}·x₃ + {{expr:mget(B,2,4)}}·x₄ = {{expr:a[2]}} → x₂ = {{expr:a[2]}} − {{expr:mget(B,2,3)}}·x₃ − {{expr:mget(B,2,4)}}·x₄
-  第 1 行：x₁ + {{expr:mget(B,1,2)}}·x₂ + {{expr:mget(B,1,3)}}·x₃ + {{expr:mget(B,1,4)}}·x₄ = {{expr:a[1]}} → x₁ = {{expr:a[1]}} − {{expr:mget(B,1,2)}}·x₂ − {{expr:mget(B,1,3)}}·x₃ − {{expr:mget(B,1,4)}}·x₄
+**步骤 5：** 由第 1 个方程：$x_1=\dfrac{({{expr:a[1]}})-({{expr:mget(B,1,2)}})x_2-({{expr:mget(B,1,3)}})x_3-({{expr:mget(B,1,4)}})x_4}{ {{expr:mget(B,1,1)}} }={{expr:x[1]}}$。
 
-第五步：解得坐标 x = ({{expr:solve(B,a)}})^T，即
-  x₁ = {{expr:x[1]}}，x₂ = {{expr:x[2]}}，x₃ = {{expr:x[3]}}，x₄ = {{expr:x[4]}}
-
-第六步：验证：Bx = α。将各坐标代入左边，结果应等于 α。
-
-答案：x = ({{expr:x[1]}}, {{expr:x[2]}}, {{expr:x[3]}}, {{expr:x[4]}})^T`,
+**答案：** $({{expr:x[1]}},{{expr:x[2]}},{{expr:x[3]}},{{expr:x[4]}})^T$。`,
 		},
 	}
 }
 
-func buildChapter7_5_1() dsl.Problem {
-	k := "Chapter7_5_1"
-	ids := BlankIDs(k, 5)
-	return dsl.Problem{
-		ID:      ProblemID(k),
-		Version: "bank-v1",
-		Title: fmt.Sprintf(
-			`设 $\alpha_1,\alpha_2,\alpha_3,\alpha_4$ 为矩阵 $A={{A}}$ 的四列，向量空间 $L(\alpha_1,\alpha_2,\alpha_3,\alpha_4)$ 的维数是 {{blank:%s}}，一组基可取为 $\alpha_{{blank:%s}}, \alpha_{{blank:%s}}, \alpha_{{blank:%s}}, \alpha_{{blank:%s}}$（多余的空填 0）`,
-			ids[0], ids[1], ids[2], ids[3], ids[4]),
-		Variables: map[string]dsl.Variable{
-			"A": {Kind: "matrix", Rows: 4, Cols: 4, Generator: map[string]interface{}{"rule": "range", "min": -5, "max": 5}},
-		},
-		Render: map[string]string{"A": "A"},
-		Answer: dsl.AnswerSchema{FieldDefs: []dsl.AnswerFieldDef{
-			{ID: ids[0], Expr: "space_rank(A)"},
-			{ID: ids[1], Expr: "basis_index(A,1)"},
-			{ID: ids[2], Expr: "basis_index(A,2)"},
-			{ID: ids[3], Expr: "basis_index(A,3)"},
-			{ID: ids[4], Expr: "basis_index(A,4)"},
-		}},
-		Meta: map[string]interface{}{
-			"solution_zh": `解题步骤：
+func buildChapter7_5_1() dsl.Problem { return buildCh7SpanBasis("Chapter7_5_1", 2) }
 
-第一步：矩阵 A 的四个列向量为：
-  α₁ = ({{expr:mget(A,1,1)}}, {{expr:mget(A,2,1)}}, {{expr:mget(A,3,1)}}, {{expr:mget(A,4,1)}})^T
-  α₂ = ({{expr:mget(A,1,2)}}, {{expr:mget(A,2,2)}}, {{expr:mget(A,3,2)}}, {{expr:mget(A,4,2)}})^T
-  α₃ = ({{expr:mget(A,1,3)}}, {{expr:mget(A,2,3)}}, {{expr:mget(A,3,3)}}, {{expr:mget(A,4,3)}})^T
-  α₄ = ({{expr:mget(A,1,4)}}, {{expr:mget(A,2,4)}}, {{expr:mget(A,3,4)}}, {{expr:mget(A,4,4)}})^T
-
-向量空间 L(α₁, α₂, α₃, α₄) 的维数等于 A 的列秩，即 rank(A)。
-
-第二步：对 A 作行初等变换，化为行最简形（RREF）。行初等变换不改变列向量之间的线性关系。
-
-第三步：统计 RREF 中主元（pivot，即每行首个非零元为 1 的位置）的个数，即为 A 的秩 r = {{expr:space_rank(A)}}。这就是向量空间的维数。
-
-第四步：RREF 中主元所在的列号，对应原矩阵 A 中的极大线性无关组的列下标。
-  第 1 个主元列：α_{{expr:basis_index(A,1)}}
-  第 2 个主元列：α_{{expr:basis_index(A,2)}}
-  第 3 个主元列：α_{{expr:basis_index(A,3)}}
-  第 4 个主元列：α_{{expr:basis_index(A,4)}}（如果秩 < 4，则填 0 表示无此基向量）
-
-第五步：从 A 中选取这些列构成一组基，不足的列用 0 补齐。
-
-答案：维数 = {{expr:space_rank(A)}}，基下标依次为 α_{{expr:basis_index(A,1)}}, α_{{expr:basis_index(A,2)}}, α_{{expr:basis_index(A,3)}}, α_{{expr:basis_index(A,4)}}（不足填 0）`,
-		},
-	}
-}
-
-func buildChapter7_5_2() dsl.Problem {
-	k := "Chapter7_5_2"
-	ids := BlankIDs(k, 9)
-	fds := make([]dsl.AnswerFieldDef, 0, 9)
-	for col := 1; col <= 3; col++ {
-		jb := &dsl.AnswerJudgeSpec{Kind: "rational_line", LineGroup: fmt.Sprintf("b%d", col)}
-		for row := 1; row <= 3; row++ {
-			fds = append(fds, dsl.AnswerFieldDef{
-				ID:    ids[len(fds)],
-				Expr:  fmt.Sprintf("gs_comp(V,%d,%d)", col, row),
-				Judge: jb,
-			})
-		}
-	}
-	return dsl.Problem{
-		ID:      ProblemID(k),
-		Version: "bank-v1",
-		Title: fmt.Sprintf(
-			`设 $V={{V}}$ 的三列为 $\mathbb{R}^3$ 中线性无关向量，Gram–Schmidt 正交化（不单位化），依次填 $\beta_1,\beta_2,\beta_3$ 各分量（答案可能含分数，请填写 a/b 格式；每个向量允许整体乘以非零整数不影响判分）：%s`,
-			joinBlankPlaceholders(ids)),
-		Variables: map[string]dsl.Variable{
-			"V": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "full_rank", "min": -5, "max": 5}},
-		},
-		Render: map[string]string{"V": "V"},
-		Answer: dsl.AnswerSchema{FieldDefs: fds},
-		Meta: map[string]interface{}{
-			"solution_zh": `解题步骤：
-
-第一步：设 V 的三个列向量为：
-  v₁ = ({{expr:mget(V,1,1)}}, {{expr:mget(V,2,1)}}, {{expr:mget(V,3,1)}})^T
-  v₂ = ({{expr:mget(V,1,2)}}, {{expr:mget(V,2,2)}}, {{expr:mget(V,3,2)}})^T
-  v₃ = ({{expr:mget(V,1,3)}}, {{expr:mget(V,2,3)}}, {{expr:mget(V,3,3)}})^T
-已知它们线性无关（V 满秩，rank(V) = 3）。
-
-第二步：Gram-Schmidt 正交化（不单位化）公式：
-  β₁ = v₁
-  β₂ = v₂ − (⟨v₂, β₁⟩/⟨β₁, β₁⟩) · β₁
-  β₃ = v₃ − (⟨v₃, β₁⟩/⟨β₁, β₁⟩) · β₁ − (⟨v₃, β₂⟩/⟨β₂, β₂⟩) · β₂
-其中 ⟨·,·⟩ 表示 R³ 的标准内积（点积）。
-
-第三步：计算 β₁ = v₁：
-  β₁ = ({{expr:gs_comp(V,1,1)}}, {{expr:gs_comp(V,1,2)}}, {{expr:gs_comp(V,1,3)}})^T
-
-第四步：计算 β₂。先求内积：
-  ⟨v₂, β₁⟩ = {{expr:mget(V,1,2)}}·{{expr:gs_comp(V,1,1)}} + {{expr:mget(V,2,2)}}·{{expr:gs_comp(V,1,2)}} + {{expr:mget(V,3,2)}}·{{expr:gs_comp(V,1,3)}}
-  ⟨β₁, β₁⟩ = {{expr:gs_comp(V,1,1)}}² + {{expr:gs_comp(V,1,2)}}² + {{expr:gs_comp(V,1,3)}}²
-  投影系数 = ⟨v₂, β₁⟩/⟨β₁, β₁⟩
-
-  β₂ = v₂ − 投影系数 · β₁
-     = ({{expr:gs_comp(V,2,1)}}, {{expr:gs_comp(V,2,2)}}, {{expr:gs_comp(V,2,3)}})^T
-
-第五步：计算 β₃。先求内积：
-  ⟨v₃, β₁⟩ 和 ⟨v₃, β₂⟩，以及 ⟨β₁, β₁⟩ 和 ⟨β₂, β₂⟩。
-  投影系数₁ = ⟨v₃, β₁⟩/⟨β₁, β₁⟩
-  投影系数₂ = ⟨v₃, β₂⟩/⟨β₂, β₂⟩
-
-  β₃ = v₃ − 投影系数₁ · β₁ − 投影系数₂ · β₂
-     = ({{expr:gs_comp(V,3,1)}}, {{expr:gs_comp(V,3,2)}}, {{expr:gs_comp(V,3,3)}})^T
-
-第六步：验证正交性（⟨βᵢ, βⱼ⟩ = 0 对 i ≠ j）：
-  ⟨β₁, β₂⟩ = {{expr:gs_comp(V,1,1)}}·{{expr:gs_comp(V,2,1)}} + {{expr:gs_comp(V,1,2)}}·{{expr:gs_comp(V,2,2)}} + {{expr:gs_comp(V,1,3)}}·{{expr:gs_comp(V,2,3)}} = 0
-  ⟨β₁, β₃⟩ = {{expr:gs_comp(V,1,1)}}·{{expr:gs_comp(V,3,1)}} + {{expr:gs_comp(V,1,2)}}·{{expr:gs_comp(V,3,2)}} + {{expr:gs_comp(V,1,3)}}·{{expr:gs_comp(V,3,3)}} = 0
-  ⟨β₂, β₃⟩ = {{expr:gs_comp(V,2,1)}}·{{expr:gs_comp(V,3,1)}} + {{expr:gs_comp(V,2,2)}}·{{expr:gs_comp(V,3,2)}} + {{expr:gs_comp(V,2,3)}}·{{expr:gs_comp(V,3,3)}} = 0
-
-答案：β₁ = ({{expr:gs_comp(V,1,1)}}, {{expr:gs_comp(V,1,2)}}, {{expr:gs_comp(V,1,3)}})^T
-      β₂ = ({{expr:gs_comp(V,2,1)}}, {{expr:gs_comp(V,2,2)}}, {{expr:gs_comp(V,2,3)}})^T
-      β₃ = ({{expr:gs_comp(V,3,1)}}, {{expr:gs_comp(V,3,2)}}, {{expr:gs_comp(V,3,3)}})^T`,
-		},
-	}
-}
+func buildChapter7_5_2() dsl.Problem { return buildCh7SpanBasis("Chapter7_5_2", 3) }
 
 func buildChapter7_5_3() dsl.Problem {
 	k := "Chapter7_5_3"
 	ids := BlankIDs(k, 5)
+	// 任一组极大线性无关列均判对。
+	jb := &dsl.AnswerJudgeSpec{Kind: "sorted_basis_columns", BasisGroup: "basis", MatrixVar: "A", Ncols: 4}
 	return dsl.Problem{
 		ID:      ProblemID(k),
 		Version: "bank-v1",
@@ -516,10 +335,10 @@ func buildChapter7_5_3() dsl.Problem {
 		Render: map[string]string{"A": "A"},
 		Answer: dsl.AnswerSchema{FieldDefs: []dsl.AnswerFieldDef{
 			{ID: ids[0], Expr: "space_rank(A)"},
-			{ID: ids[1], Expr: "basis_index(A,1)"},
-			{ID: ids[2], Expr: "basis_index(A,2)"},
-			{ID: ids[3], Expr: "basis_index(A,3)"},
-			{ID: ids[4], Expr: "basis_index(A,4)"},
+			{ID: ids[1], Expr: "basis_index(A,1)", Judge: jb},
+			{ID: ids[2], Expr: "basis_index(A,2)", Judge: jb},
+			{ID: ids[3], Expr: "basis_index(A,3)", Judge: jb},
+			{ID: ids[4], Expr: "basis_index(A,4)", Judge: jb},
 		}},
 		Meta: map[string]interface{}{
 			"solution_zh": `解题步骤：
@@ -643,8 +462,9 @@ func buildChapter7_8() dsl.Problem {
 			`设线性空间 $\mathbb{R}^3$ 上线性变换 ${{T_formula}}$，在基 $\xi_1={{b1}},\xi_2={{b2}},\xi_3={{b3}}$ 下的矩阵为：%s`,
 			joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
-			"A0": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "range", "min": -5, "max": 5}},
-			"B":  {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "upper_unit", "min": -4, "max": 4}},
+			"A0": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "range", "min": -3, "max": 3}},
+			// 与原题一致：基矩阵非三角但 det=1，逆矩阵为整数矩阵。
+			"B": {Kind: "matrix", Rows: 3, Cols: 3, Generator: map[string]interface{}{"rule": "ch7_unimodular", "max": 3}},
 		},
 		Derived: map[string]string{
 			"T_formula": "linear_transform_title(A0)",
@@ -658,43 +478,74 @@ func buildChapter7_8() dsl.Problem {
 		Render: map[string]string{"T_formula": "T_formula", "b1": "b1", "b2": "b2", "b3": "b3"},
 		Answer: dsl.AnswerSchema{FieldDefs: fds},
 		Meta: map[string]interface{}{
-			"solution_zh": `解题步骤：
+			"solution_zh": `**解题思路：** $T$ 在标准基 $e_1,e_2,e_3$ 下的矩阵 $A_0$ 可直接从 $T$ 的表达式读出（第 $i$ 行是第 $i$ 个分量的系数）。以 $\xi_1,\xi_2,\xi_3$ 为列得 $B$，则 $(\xi_1,\xi_2,\xi_3)=(e_1,e_2,e_3)B$，$T$ 在新基下的矩阵为 $B^{-1}A_0B$。本题 $|B|={{expr:det(B)}}$，$B^{-1}$ 是整数矩阵，计算全程不出现分数。
 
-第一步：线性变换 T 在标准基下的矩阵为 A₀ = {{expr:A0}}，即 T(α) = A₀α：
-  A₀ = | {{expr:mget(A0,1,1)}}  {{expr:mget(A0,1,2)}}  {{expr:mget(A0,1,3)}} |
-       | {{expr:mget(A0,2,1)}}  {{expr:mget(A0,2,2)}}  {{expr:mget(A0,2,3)}} |
-       | {{expr:mget(A0,3,1)}}  {{expr:mget(A0,3,2)}}  {{expr:mget(A0,3,3)}} |
+**步骤 1：** $A_0={{expr:A0}}$，$B={{expr:B}}$。
 
-第二步：新基 ξ₁, ξ₂, ξ₃ 构成的基矩阵为：
-  B = {{expr:B}}，即
-  ξ₁ = ({{expr:mget(B,1,1)}}, {{expr:mget(B,2,1)}}, {{expr:mget(B,3,1)}})^T
-  ξ₂ = ({{expr:mget(B,1,2)}}, {{expr:mget(B,2,2)}}, {{expr:mget(B,3,2)}})^T
-  ξ₃ = ({{expr:mget(B,1,3)}}, {{expr:mget(B,2,3)}}, {{expr:mget(B,3,3)}})^T
+**步骤 2：** 求逆（可对 $(B\mid E)$ 做行变换）：$B^{-1}={{expr:0Bi}}$。
 
-第三步：T 在新基下的矩阵 T_new = B⁻¹A₀B。推导：
-  T(ξⱼ) = A₀ · ξⱼ = A₀ · (B 的第 j 列) = (A₀B) 的第 j 列
-  将 T(ξⱼ) 用新基 ξ₁, ξ₂, ξ₃ 表示，其系数矩阵即为 B⁻¹A₀B。
+**步骤 3：** $B^{-1}A_0={{expr:0BiA0}}$。
 
-第四步：计算 B⁻¹。B 为上三角单位对角矩阵（对角元全为 1），其逆也是上三角单位对角矩阵。
-  B⁻¹ = {{expr:inv(B)}} = | {{expr:mget(0Bi,1,1)}}  {{expr:mget(0Bi,1,2)}}  {{expr:mget(0Bi,1,3)}} |
-                           | {{expr:mget(0Bi,2,1)}}  {{expr:mget(0Bi,2,2)}}  {{expr:mget(0Bi,2,3)}} |
-                           | {{expr:mget(0Bi,3,1)}}  {{expr:mget(0Bi,3,2)}}  {{expr:mget(0Bi,3,3)}} |
+**步骤 4：** $B^{-1}A_0B={{expr:Tnew}}$。
 
-第五步：计算 B⁻¹A₀ = {{expr:matmul(0Bi,A0)}}：
-  | {{expr:mget(0BiA0,1,1)}}  {{expr:mget(0BiA0,1,2)}}  {{expr:mget(0BiA0,1,3)}} |
-  | {{expr:mget(0BiA0,2,1)}}  {{expr:mget(0BiA0,2,2)}}  {{expr:mget(0BiA0,2,3)}} |
-  | {{expr:mget(0BiA0,3,1)}}  {{expr:mget(0BiA0,3,2)}}  {{expr:mget(0BiA0,3,3)}} |
+**步骤 5：** 检验：$\operatorname{tr}(B^{-1}A_0B)=\operatorname{tr}A_0={{expr:ch7_trace(A0)}}$。
 
-第六步：计算 T_new = (B⁻¹A₀) · B = {{expr:matmul(0BiA0,B)}}：
-  | {{expr:mget(Tnew,1,1)}}  {{expr:mget(Tnew,1,2)}}  {{expr:mget(Tnew,1,3)}} |
-  | {{expr:mget(Tnew,2,1)}}  {{expr:mget(Tnew,2,2)}}  {{expr:mget(Tnew,2,3)}} |
-  | {{expr:mget(Tnew,3,1)}}  {{expr:mget(Tnew,3,2)}}  {{expr:mget(Tnew,3,3)}} |
+**答案：** ${{expr:Tnew}}$。`,
+		},
+	}
+}
 
-第七步：验证相似不变量：
-  tr(A₀) = {{expr:mget(A0,1,1)}} + {{expr:mget(A0,2,2)}} + {{expr:mget(A0,3,3)}}
-  tr(T_new) = {{expr:mget(Tnew,1,1)}} + {{expr:mget(Tnew,2,2)}} + {{expr:mget(Tnew,3,3)}}（应与 tr(A₀) 相等）
+// buildCh7SpanBasis 原题 7_5_1（秩 2）、7_5_2（秩 3）：四个 4 维向量中前 rank 个为极大无关组，
+// 其余为它们的整系数组合（A=L·[E|C]，行最简形全为整数）。
+func buildCh7SpanBasis(k string, rank int) dsl.Problem {
+	ids := BlankIDs(k, 5)
+	// 任一组极大线性无关列均判对。
+	jb := &dsl.AnswerJudgeSpec{Kind: "sorted_basis_columns", BasisGroup: "basis", MatrixVar: "A", Ncols: 4}
+	dep := ""
+	for j := rank + 1; j <= 4; j++ {
+		terms := ""
+		for i := 1; i <= rank; i++ {
+			if i > 1 {
+				terms += "+"
+			}
+			terms += fmt.Sprintf(`({{expr:mget(R,%d,%d)}})\alpha_%d`, i, j, i)
+		}
+		dep += fmt.Sprintf("- $\\alpha_%d=%s$；\n", j, terms)
+	}
+	return dsl.Problem{
+		ID:      ProblemID(k),
+		Version: "bank-v1",
+		Title: fmt.Sprintf(
+			`由向量组 $\alpha_1={{a1}},\alpha_2={{a2}},\alpha_3={{a3}},\alpha_4={{a4}}$ 生成的向量空间 $L(\alpha_1,\alpha_2,\alpha_3,\alpha_4)$ 的维数是 {{blank:%s}}，一组基可取为 $\alpha_{{blank:%s}}, \alpha_{{blank:%s}}, \alpha_{{blank:%s}}, \alpha_{{blank:%s}}$（从左至右依次填写，多余的空填 0）`,
+			ids[0], ids[1], ids[2], ids[3], ids[4]),
+		Variables: map[string]dsl.Variable{
+			// 与原题一致：存在相关列且行最简形为整数，考查“行变换不改变列的线性关系”。
+			"A": {Kind: "matrix", Rows: 4, Cols: 4, Generator: map[string]interface{}{"rule": "ch7_rank_lu", "rank": rank, "l_max": 3, "c_min": -3, "c_max": 3, "entry_max": 30}},
+		},
+		Derived: map[string]string{
+			"a1": "col(A,1)", "a2": "col(A,2)", "a3": "col(A,3)", "a4": "col(A,4)",
+			"R": "ch7_rref(A)",
+		},
+		Render: map[string]string{"a1": "a1", "a2": "a2", "a3": "a3", "a4": "a4"},
+		Answer: dsl.AnswerSchema{FieldDefs: []dsl.AnswerFieldDef{
+			{ID: ids[0], Expr: "space_rank(A)"},
+			{ID: ids[1], Expr: "basis_index(A,1)", Judge: jb},
+			{ID: ids[2], Expr: "basis_index(A,2)", Judge: jb},
+			{ID: ids[3], Expr: "basis_index(A,3)", Judge: jb},
+			{ID: ids[4], Expr: "basis_index(A,4)", Judge: jb},
+		}},
+		Meta: map[string]interface{}{
+			"solution_zh": `**解题思路：** 以 $\alpha_1,\dots,\alpha_4$ 为列构成矩阵 $A$，只做初等**行**变换化为行最简形。行变换不改变列向量之间的线性关系，所以行最简形中主元所在的列，对应原向量组的一个极大无关组（即 $L$ 的一组基），主元个数就是维数；非主元列直接给出其余向量的表示系数。
 
-答案：T 在新基下的矩阵 T_new 的 9 个元素依次填入`,
+**步骤 1：** $A=(\alpha_1,\alpha_2,\alpha_3,\alpha_4)={{expr:A}}$。
+
+**步骤 2：** 行变换化为行最简形：$A\to {{expr:R}}$。
+
+**步骤 3：** 主元在第 $1$ 至第 {{expr:space_rank(A)}} 列，故 $\dim L={{expr:space_rank(A)}}$，一组基为 $\alpha_{{expr:basis_index(A,1)}},\alpha_{{expr:basis_index(A,2)}},\ldots$（其余空填 0）。
+
+**步骤 4：** 由非主元列读出其余向量的表示（可代回验证）：
+` + dep + `
+**答案：** 维数 {{expr:space_rank(A)}}；基的下标依次为 {{expr:basis_index(A,1)}}, {{expr:basis_index(A,2)}}, {{expr:basis_index(A,3)}}, {{expr:basis_index(A,4)}}。`,
 		},
 	}
 }

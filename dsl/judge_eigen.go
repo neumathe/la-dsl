@@ -164,6 +164,7 @@ func judgeEigenPairGroup(
 	}
 
 	// 解析用户向量并校验 A·v == λ·v。
+	userVecs := make([][]*big.Rat, 0, len(vecCols))
 	for col := 0; col < len(vecCols); col++ {
 		subs := make([]string, len(vecCols[col]))
 		for comp, fi := range vecCols[col] {
@@ -196,6 +197,12 @@ func judgeEigenPairGroup(
 				return false, fmt.Sprintf("eigen_pair: A·v ≠ λ·v at column %d", col+1), true
 			}
 		}
+		userVecs = append(userVecs, v)
+	}
+
+	// 各列须线性无关（重特征值时不能重复填同一方向的特征向量）。
+	if ratVectorsRank(userVecs) != len(userVecs) {
+		return false, "eigen_pair: eigenvectors are linearly dependent", true
 	}
 
 	// 校验用户 λ multiset 与标准答案 multiset 相等。
@@ -211,6 +218,49 @@ func judgeEigenPairGroup(
 		return false, "eigen_pair: λ multiset mismatch", true
 	}
 	return true, "", true
+}
+
+// ratVectorsRank 返回一组等长有理向量的秩（高斯消元，不修改输入）。
+func ratVectorsRank(vecs [][]*big.Rat) int {
+	if len(vecs) == 0 {
+		return 0
+	}
+	n := len(vecs[0])
+	rows := make([][]*big.Rat, len(vecs))
+	for i, v := range vecs {
+		rows[i] = make([]*big.Rat, n)
+		for j := 0; j < n; j++ {
+			rows[i][j] = new(big.Rat)
+			if j < len(v) && v[j] != nil {
+				rows[i][j].Set(v[j])
+			}
+		}
+	}
+	rank := 0
+	for col := 0; col < n && rank < len(rows); col++ {
+		piv := -1
+		for i := rank; i < len(rows); i++ {
+			if rows[i][col].Sign() != 0 {
+				piv = i
+				break
+			}
+		}
+		if piv < 0 {
+			continue
+		}
+		rows[rank], rows[piv] = rows[piv], rows[rank]
+		for i := rank + 1; i < len(rows); i++ {
+			if rows[i][col].Sign() == 0 {
+				continue
+			}
+			f := new(big.Rat).Quo(rows[i][col], rows[rank][col])
+			for j := col; j < n; j++ {
+				rows[i][j].Sub(rows[i][j], new(big.Rat).Mul(f, rows[rank][j]))
+			}
+		}
+		rank++
+	}
+	return rank
 }
 
 func ratVectorNonZero(v []*big.Rat) bool {

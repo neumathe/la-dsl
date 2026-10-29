@@ -219,6 +219,29 @@ func JudgeGeneratedQuestionContext(g *GeneratedQuestion, p *Problem, inst *Insta
 		return m
 	}
 
+	collectRepGroups := func() map[string][]int {
+		m := map[string][]int{}
+		for i := 0; i < n; i++ {
+			j := g.AnswerFields[i].Judge
+			if j == nil || j.Kind != "basis_representation" || j.BasisGroup == "" {
+				continue
+			}
+			m[j.BasisGroup] = append(m[j.BasisGroup], i)
+		}
+		return m
+	}
+	collectSpanGroups := func() map[string][]int {
+		m := map[string][]int{}
+		for i := 0; i < n; i++ {
+			j := g.AnswerFields[i].Judge
+			if j == nil || j.Kind != "span_vectors" || j.SpanGroup == "" {
+				continue
+			}
+			m[j.SpanGroup] = append(m[j.SpanGroup], i)
+		}
+		return m
+	}
+
 	appendGroup := func(idxs []int, ok bool, note string) {
 		for _, i := range idxs {
 			handled[i] = true
@@ -244,6 +267,12 @@ func JudgeGeneratedQuestionContext(g *GeneratedQuestion, p *Problem, inst *Insta
 		}
 	}
 
+	// span_vectors 只与标准答案比较，不依赖 inst。
+	for _, idxs := range collectSpanGroups() {
+		ok, note := judgeSpanVectorsGroup(g, user, idxs)
+		appendGroup(idxs, ok, note)
+	}
+
 	if inst != nil {
 		for _, idxs := range collectLineGroups() {
 			ok, note := judgeRationalLineGroup(g, user, idxs)
@@ -259,6 +288,20 @@ func JudgeGeneratedQuestionContext(g *GeneratedQuestion, p *Problem, inst *Insta
 			j0 := g.AnswerFields[idxs[0]].Judge
 			ok, note := judgeSortedBasisGroup(g, inst, user, idxs, j0.MatrixVar, j0.Ncols)
 			appendGroup(idxs, ok, note)
+		}
+		for _, idxs := range collectRepGroups() {
+			j0 := g.AnswerFields[idxs[0]].Judge
+			nb := j0.Ncols
+			if nb > len(idxs) {
+				nb = len(idxs)
+			}
+			okBasis, okRep, note := judgeBasisRepresentationGroup(g, inst, user, idxs, j0.MatrixVar, j0.Ncols)
+			repNote := note
+			if !okBasis && repNote == "" {
+				repNote = "basis invalid"
+			}
+			appendGroup(idxs[:nb], okBasis, note)
+			appendGroup(idxs[nb:], okBasis && okRep, repNote)
 		}
 		for _, idxs := range collectPermGroups() {
 			ok, note := judgePermutationMultisetGroup(g, user, idxs)
@@ -314,6 +357,9 @@ func JudgeGeneratedQuestionContext(g *GeneratedQuestion, p *Problem, inst *Insta
 					DetailNote: "need instance for affine_rational judge",
 				})
 			}
+		}
+		for _, idxs := range collectRepGroups() {
+			appendGroup(idxs, false, "need instance for basis_representation judge")
 		}
 		for _, idxs := range collectBasisGroups() {
 			for _, i := range idxs {
@@ -483,4 +529,172 @@ func judgeSortedBasisGroup(g *GeneratedQuestion, inst *Instance, user map[string
 		}
 	}
 	return sortedBasisColumnsOK(A, ncols, subs)
+}
+
+// judgeSpanVectorsGroup 判分一组 span_vectors：用户向量组与标准答案张成同一子空间即判对。
+func judgeSpanVectorsGroup(g *GeneratedQuestion, user map[string]string, idxs []int) (bool, string) {
+	// 按 SpanVector 分组，组内分量保持 AnswerFields 顺序。
+	order := []int{}
+	byVec := map[int][]int{}
+	for _, i := range idxs {
+		v := g.AnswerFields[i].Judge.SpanVector
+		if _, ok := byVec[v]; !ok {
+			order = append(order, v)
+		}
+		byVec[v] = append(byVec[v], i)
+	}
+	sort.Ints(order)
+
+	var ref, got [][]*big.Rat
+	for _, v := range order {
+		fis := byVec[v]
+		expVals := make([]interface{}, len(fis))
+		subs := make([]string, len(fis))
+		allEmpty := true
+		for k, fi := range fis {
+			expVals[k] = g.AnswerFields[fi].Value
+			if user != nil {
+				subs[k] = user[g.AnswerFields[fi].ID]
+			}
+			if NormalizeUserAnswer(subs[k]) != "" {
+				allEmpty = false
+			}
+		}
+		er, err := interfaceSliceToRatVec(expVals)
+		if err != nil {
+			return false, err.Error()
+		}
+		if ratVectorNonZero(er) {
+			ref = append(ref, er)
+		}
+		if allEmpty {
+			continue
+		}
+		ur, err := parseUserRatVector(subs)
+		if err != nil {
+			return false, fmt.Sprintf("span: vector %d: %v", v, err)
+		}
+		if ratVectorNonZero(ur) {
+			got = append(got, ur)
+		}
+	}
+
+	dim := ratVectorsRank(ref)
+	if len(got) != dim {
+		return false, fmt.Sprintf("span: need %d nonzero vectors, got %d", dim, len(got))
+	}
+	if ratVectorsRank(got) != dim {
+		return false, "span: vectors are linearly dependent"
+	}
+	if ratVectorsRank(append(append([][]*big.Rat{}, ref...), got...)) != dim {
+		return false, "span: vectors not in solution space"
+	}
+	return true, ""
+}
+
+// judgeBasisRepresentationGroup 判分 basis_representation 组，分别返回无关组是否正确、表示式是否正确。
+func judgeBasisRepresentationGroup(g *GeneratedQuestion, inst *Instance, user map[string]string, idxs []int, matrixVar string, ncols int) (okBasis, okRep bool, note string) {
+	if inst == nil || matrixVar == "" || ncols <= 0 || len(idxs) < ncols {
+		return false, false, "bad basis_representation params"
+	}
+	A, ok := inst.Vars[matrixVar].(*MatrixInt)
+	if !ok {
+		return false, false, "matrix type"
+	}
+	sub := func(i int) string {
+		if user == nil {
+			return ""
+		}
+		return NormalizeUserAnswer(user[g.AnswerFields[i].ID])
+	}
+	// 读取下标：空或 0 表示未填；返回 -1 表示非法。
+	readIndex := func(i int) int {
+		s := sub(i)
+		if s == "" {
+			return 0
+		}
+		v, err := strconv.ParseInt(s, 10, 64)
+		if err != nil || v < 0 || int(v) > ncols {
+			return -1
+		}
+		return int(v)
+	}
+
+	basisSubs := make([]string, ncols)
+	inBasis := map[int]bool{}
+	for k := 0; k < ncols; k++ {
+		basisSubs[k] = sub(idxs[k])
+		if c := readIndex(idxs[k]); c > 0 {
+			inBasis[c] = true
+		}
+	}
+	if ok, why := sortedBasisColumnsOK(A, ncols, basisSubs); !ok {
+		return false, false, why
+	}
+
+	lineLen := 1 + 2*ncols
+	rest := idxs[ncols:]
+	if len(rest)%lineLen != 0 {
+		return true, false, "bad representation layout"
+	}
+	covered := map[int]bool{}
+	for l := 0; l+lineLen <= len(rest); l += lineLen {
+		line := rest[l : l+lineLen]
+		target := readIndex(line[0])
+		if target < 0 {
+			return true, false, "bad target index"
+		}
+		sum := make([]*big.Rat, A.R)
+		for r := range sum {
+			sum[r] = new(big.Rat)
+		}
+		hasTerm := false
+		for t := 0; t < ncols; t++ {
+			ci, ii := line[1+2*t], line[2+2*t]
+			col := readIndex(ii)
+			if col < 0 {
+				return true, false, "bad term index"
+			}
+			coef := new(big.Rat)
+			if s := sub(ci); s != "" {
+				r, err := ParseUserRational(s)
+				if err != nil {
+					return true, false, "bad coefficient"
+				}
+				coef = r
+			}
+			if col == 0 {
+				if coef.Sign() != 0 {
+					return true, false, "coefficient without index"
+				}
+				continue
+			}
+			if !inBasis[col] {
+				return true, false, "term not in chosen basis"
+			}
+			hasTerm = true
+			for r := 0; r < A.R; r++ {
+				sum[r].Add(sum[r], new(big.Rat).Mul(coef, new(big.Rat).SetInt64(A.A[r][col-1])))
+			}
+		}
+		if target == 0 {
+			if hasTerm {
+				return true, false, "terms without target"
+			}
+			continue
+		}
+		if inBasis[target] || covered[target] {
+			return true, false, "target repeated or in basis"
+		}
+		for r := 0; r < A.R; r++ {
+			if sum[r].Cmp(new(big.Rat).SetInt64(A.A[r][target-1])) != 0 {
+				return true, false, fmt.Sprintf("representation of α%d incorrect", target)
+			}
+		}
+		covered[target] = true
+	}
+	if len(covered)+len(inBasis) != ncols {
+		return true, false, "not all remaining vectors represented"
+	}
+	return true, true, ""
 }

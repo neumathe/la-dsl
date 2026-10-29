@@ -83,6 +83,9 @@ func genMatrix(rng *rand.Rand, v Variable, inst *Instance) (interface{}, error) 
 		return nil, errors.New("matrix rows/cols required")
 	}
 	g, _ := v.Generator["rule"].(string)
+	if f, ok := structuredMatrixGenerators[g]; ok {
+		return f(rng, v, inst)
+	}
 	switch g {
 	case "", "range":
 		min := int64(defaultInt(v.Generator, "min", -5))
@@ -202,6 +205,7 @@ func genMatrix(rng *rand.Rand, v Variable, inst *Instance) (interface{}, error) 
 		// 生成 λI 型矩阵，所有对角线为同一随机整数 λ，其余为 0
 		// 配置：
 		//   lambda_min, lambda_max: λ 取值范围（含端点，默认 [-5,5]）
+		//   values: λ 候选集合（可选，给出时忽略 lambda_min/lambda_max）
 		//   lambda_var: 写入到实例中的标量变量名（可选），例如 "lambda"
 		cfg := v.Generator
 		lmin := int64(defaultInt(cfg, "lambda_min", -5))
@@ -210,10 +214,15 @@ func genMatrix(rng *rand.Rand, v Variable, inst *Instance) (interface{}, error) 
 			lmin, lmax = lmax, lmin
 		}
 		var lambda int64
-		for {
-			lambda = int64(rng.Intn(int(lmax-lmin+1)) + int(lmin))
-			if lambda != 0 {
-				break
+		if set := interfaceToIntSlice(cfg["values"]); len(set) > 0 {
+			// values: 显式给出 λ 的候选集合（优先于 lambda_min/lambda_max）
+			lambda = set[rng.Intn(len(set))]
+		} else {
+			for {
+				lambda = int64(rng.Intn(int(lmax-lmin+1)) + int(lmin))
+				if lambda != 0 {
+					break
+				}
 			}
 		}
 		m := NewMatrixInt(r, c)

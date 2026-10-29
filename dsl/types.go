@@ -10,6 +10,8 @@ type Problem struct {
 	Answer    AnswerSchema           `json:"answer"`
 	Meta      map[string]interface{} `json:"meta,omitempty"`
 	Version   string                 `json:"version,omitempty"`
+	// AnswerAbsMax > 0 时，答案数值（含分数分子、分母）绝对值超过该值会确定性重抽，见 InstantiateProblem。
+	AnswerAbsMax int64 `json:"answer_abs_max,omitempty"`
 }
 
 // Variable 描述一个随机变量（标量 / 向量 / 矩阵）

@@ -46,8 +46,15 @@ func BuildProblem(questionKey string) (dsl.Problem, error) {
 	if !ok {
 		return dsl.Problem{}, fmt.Errorf("bank: unknown question key %q", questionKey)
 	}
-	return fn(), nil
+	p := fn()
+	if p.AnswerAbsMax == 0 {
+		p.AnswerAbsMax = AnswerAbsMax
+	}
+	return p, nil
 }
+
+// AnswerAbsMax 题库默认答案数值上限：超出时确定性重抽，避免出现手算不现实的大数。
+const AnswerAbsMax = 1000
 
 // GenerateBankQuestion 按题库键 + 种子生成题目与答案。
 func GenerateBankQuestion(questionKey, seedStr, serverSalt string) (*dsl.GeneratedQuestion, error) {

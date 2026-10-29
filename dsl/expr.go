@@ -12,6 +12,12 @@ import (
 func EvaluateExpression(expr string, inst *Instance) (interface{}, error) {
 	expr = strings.TrimSpace(expr)
 
+	if i := strings.IndexByte(expr, '('); i > 0 && strings.HasSuffix(expr, ")") {
+		if f, ok := structuredExprFuncs[expr[:i]]; ok {
+			return f(inst, splitArgs(insideParens(expr)))
+		}
+	}
+
 	if expr == "zero()" {
 		return int64(0), nil
 	}

@@ -147,26 +147,50 @@ func TestChapter1LambdaDetZero(t *testing.T) {
 	}
 }
 
-// TestChapter2SixMatrixEquation 验证 Ch2_6 的 det(B) 可正确计算。
+// TestChapter2SixMatrixEquation 验证 Ch2_6 的答案满足 |B|=27|A|/|A+E|（可为分数）。
 func TestChapter2SixMatrixEquation(t *testing.T) {
 	p, err := BuildProblem("Chapter2_6")
 	if err != nil {
 		t.Fatal(err)
 	}
-	inst, err := dsl.InstantiateProblem(p, "ch26", "s")
-	if err != nil {
-		t.Fatal(err)
+	for i := 0; i < 50; i++ {
+		inst, err := dsl.InstantiateProblem(p, fmt.Sprintf("ch26-%d", i), "s")
+		if err != nil {
+			t.Fatal(err)
+		}
+		A, ok := inst.Vars["A"].(*dsl.MatrixInt)
+		if !ok {
+			t.Fatal("A not matrix")
+		}
+		ApE := dsl.NewMatrixInt(3, 3)
+		for r := 0; r < 3; r++ {
+			copy(ApE.A[r], A.A[r])
+			ApE.A[r][r]++
+		}
+		detApE := dsl.BareissDet(ApE)
+		if detApE.Sign() == 0 {
+			t.Fatalf("seed %d: |A+E|=0", i)
+		}
+		want := new(big.Rat).SetFrac(new(big.Int).Mul(big.NewInt(27), dsl.BareissDet(A)), detApE)
+		v, err := dsl.EvaluateExpression("c12_detB", inst)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got *big.Rat
+		switch x := v.(type) {
+		case *big.Rat:
+			got = x
+		case *big.Int:
+			got = new(big.Rat).SetInt(x)
+		case int64:
+			got = new(big.Rat).SetInt64(x)
+		default:
+			t.Fatalf("unexpected type %T", v)
+		}
+		if got.Cmp(want) != 0 {
+			t.Fatalf("seed %d: |B|=%s, want %s", i, got.RatString(), want.RatString())
+		}
 	}
-	v, err := dsl.EvaluateExpression("detB", inst)
-	if err != nil {
-		t.Fatal(err)
-	}
-	bi, ok := v.(*big.Int)
-	if !ok {
-		t.Fatalf("want *big.Int, got %T", v)
-	}
-	// det(B) should be a nonzero integer (since A+I has det ±1 and det(3A) ≠ 0)
-	t.Logf("det(B) = %s", bi.String())
 }
 
 // TestChapter2SevenPAEqualsC 满足 PA=C。
