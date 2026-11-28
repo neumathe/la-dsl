@@ -388,7 +388,7 @@ func buildChapter3_11() dsl.Problem {
 		ID:      ProblemID(k),
 		Version: "bank-v1",
 		Title: fmt.Sprintf(
-			`已知 ${{cols}}$，求：(1) 向量组的秩；(2) 线性相关性（相关填 1，无关填 0）；(3) 一个极大线性无关组的下标（由小到大）；(4) 将其余向量用此极大无关组线性表示，依次填写被表示向量下标、各项系数与对应下标（多余的空填 0）：%s`,
+			`已知 ${{cols}}$，求：(1) 向量组的秩；(2) 线性相关性（相关填 1，无关填 0）；(3) 一个极大线性无关组的下标（由小到大，共 4 格，不足补 0）；(4) 将其余向量用此极大无关组线性表示，按「被表示向量下标，系数，下标，系数，下标，…」的顺序填写，如 $\alpha_4=2\alpha_1-\alpha_3$ 填 4, 2, 1, -1, 3（多余的空填 0）：%s`,
 			joinBlankPlaceholders(ids)),
 		Variables: map[string]dsl.Variable{
 			"V":    {Kind: "matrix", Rows: 4, Cols: 4, Generator: map[string]interface{}{"rule": "rank334_last_dep", "min": -4, "max": 4}},

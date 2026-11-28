@@ -349,3 +349,46 @@ func altRatFromString(t *testing.T, s string) *big.Rat {
 	}
 	return r
 }
+
+// TestChapter3_11LenientLayouts 3_11：无关组不补 0 直接接被表示下标、或系数与下标分组写，只要等式成立也判对。
+func TestChapter3_11LenientLayouts(t *testing.T) {
+	key := "Chapter3_11"
+	ids := BlankIDs(key, 24)
+	for i := 0; i < 40; i++ {
+		seed := fmt.Sprintf("lenient%d", i)
+		_, g := ch56Inst(t, key, seed)
+		ref := ch56RefAnswers(g)
+		basis := []string{ref[ids[2]], ref[ids[3]], ref[ids[4]]}
+		coefs := []string{ref[ids[7]], ref[ids[9]], ref[ids[11]]}
+		cols := []string{ref[ids[8]], ref[ids[10]], ref[ids[12]]}
+		build := func(seq []string) map[string]string {
+			ans := map[string]string{ids[0]: ref[ids[0]], ids[1]: ref[ids[1]]}
+			for f := 2; f < 24; f++ {
+				ans[ids[f]] = "0"
+				if f-2 < len(seq) {
+					ans[ids[f]] = seq[f-2]
+				}
+			}
+			return ans
+		}
+		// 图 1：1,2,3,4,c1,1,c2,2,c3,3
+		seq := append(append([]string{}, basis...), ref[ids[6]])
+		for k := range coefs {
+			seq = append(seq, coefs[k], cols[k])
+		}
+		if res := ch56Judge(t, key, seed, build(seq)); !res.AllCorrect {
+			t.Fatalf("%s: unpadded basis layout judged wrong: %+v", seed, res.Fields)
+		}
+		// 图 3：1,2,3,0,4,c1,c2,c3,1,2,3
+		seq = append(append(append([]string{}, basis...), "0", ref[ids[6]]), coefs...)
+		seq = append(seq, cols...)
+		if res := ch56Judge(t, key, seed, build(seq)); !res.AllCorrect {
+			t.Fatalf("%s: grouped coef/index layout judged wrong: %+v", seed, res.Fields)
+		}
+		// 分组写但系数错：仍判错。
+		seq[5] = new(big.Rat).Add(altRatFromString(t, seq[5]), big.NewRat(1, 1)).RatString()
+		if ch56Judge(t, key, seed, build(seq)).AllCorrect {
+			t.Fatalf("%s: wrong grouped coefficient judged correct", seed)
+		}
+	}
+}

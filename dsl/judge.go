@@ -296,6 +296,19 @@ func JudgeGeneratedQuestionContext(g *GeneratedQuestion, p *Problem, inst *Insta
 				nb = len(idxs)
 			}
 			okBasis, okRep, note := judgeBasisRepresentationGroup(g, inst, user, idxs, j0.MatrixVar, j0.Ncols)
+			if !(okBasis && okRep) {
+				if A, ok := inst.Vars[j0.MatrixVar].(*MatrixInt); ok {
+					subs := make([]string, len(idxs))
+					for k, i := range idxs {
+						if user != nil {
+							subs[k] = NormalizeUserAnswer(user[g.AnswerFields[i].ID])
+						}
+					}
+					if judgeBasisRepresentationLenient(A, subs, j0.Ncols) {
+						okBasis, okRep, note = true, true, "accepted alternative layout"
+					}
+				}
+			}
 			repNote := note
 			if !okBasis && repNote == "" {
 				repNote = "basis invalid"
@@ -697,4 +710,126 @@ func judgeBasisRepresentationGroup(g *GeneratedQuestion, inst *Instance, user ma
 		return true, false, "not all remaining vectors represented"
 	}
 	return true, true, ""
+}
+
+// judgeBasisRepresentationLenient 兼容学生常见的两种非标准填法（只要能解析成成立的表示式即判对）：
+//   - 无关组下标只写 rank 个、不补 0，紧接着写被表示向量下标；
+//   - 每行先写全部系数、再写全部下标（而非系数/下标交替）。
+func judgeBasisRepresentationLenient(A *MatrixInt, subs []string, ncols int) bool {
+	rank := matrixRankRat(A)
+	readIdx := func(s string) int {
+		if s == "" {
+			return 0
+		}
+		v, err := strconv.ParseInt(s, 10, 64)
+		if err != nil || v < 0 || int(v) > ncols {
+			return -1
+		}
+		return int(v)
+	}
+	readCoef := func(s string) (*big.Rat, bool) {
+		if s == "" {
+			return new(big.Rat), true
+		}
+		r, err := ParseUserRational(s)
+		return r, err == nil
+	}
+	isZero := func(s string) bool {
+		r, ok := readCoef(s)
+		return ok && r.Sign() == 0
+	}
+	for _, b := range []int{ncols, rank} {
+		if b <= 0 || b > len(subs) {
+			continue
+		}
+		basisSubs := make([]string, ncols)
+		copy(basisSubs, subs[:b])
+		if ok, _ := sortedBasisColumnsOK(A, ncols, basisSubs); !ok {
+			continue
+		}
+		var basis []int
+		inBasis := map[int]bool{}
+		for _, s := range subs[:b] {
+			if c := readIdx(s); c > 0 && !inBasis[c] {
+				inBasis[c] = true
+				basis = append(basis, c)
+			}
+		}
+		if repLinesLenient(A, subs[b:], ncols, len(basis), inBasis, map[int]bool{}, readIdx, readCoef, isZero) {
+			return true
+		}
+	}
+	return false
+}
+
+func repLinesLenient(A *MatrixInt, rest []string, ncols, k int, inBasis, covered map[int]bool,
+	readIdx func(string) int, readCoef func(string) (*big.Rat, bool), isZero func(string) bool) bool {
+	if len(covered)+len(inBasis) == ncols {
+		for _, s := range rest {
+			if !isZero(s) {
+				return false
+			}
+		}
+		return true
+	}
+	if len(rest) == 0 {
+		return false
+	}
+	target := readIdx(rest[0])
+	if target <= 0 || inBasis[target] || covered[target] {
+		return false
+	}
+	// 变体：(项数, 是否交替)
+	type variant struct {
+		n           int
+		interleaved bool
+	}
+	for _, v := range []variant{{ncols, true}, {k, true}, {k, false}, {ncols, false}} {
+		if 1+2*v.n > len(rest) {
+			continue
+		}
+		line := rest[1 : 1+2*v.n]
+		sum := make([]*big.Rat, A.R)
+		for r := range sum {
+			sum[r] = new(big.Rat)
+		}
+		ok := true
+		for t := 0; t < v.n && ok; t++ {
+			var cs, is string
+			if v.interleaved {
+				cs, is = line[2*t], line[2*t+1]
+			} else {
+				cs, is = line[t], line[v.n+t]
+			}
+			col := readIdx(is)
+			coef, cok := readCoef(cs)
+			switch {
+			case col < 0 || !cok:
+				ok = false
+			case col == 0:
+				ok = coef.Sign() == 0
+			case !inBasis[col]:
+				ok = false
+			default:
+				for r := 0; r < A.R; r++ {
+					sum[r].Add(sum[r], new(big.Rat).Mul(coef, new(big.Rat).SetInt64(A.A[r][col-1])))
+				}
+			}
+		}
+		if !ok {
+			continue
+		}
+		for r := 0; r < A.R && ok; r++ {
+			ok = sum[r].Cmp(new(big.Rat).SetInt64(A.A[r][target-1])) == 0
+		}
+		if !ok {
+			continue
+		}
+		covered[target] = true
+		if repLinesLenient(A, rest[1+2*v.n:], ncols, k, inBasis, covered, readIdx, readCoef, isZero) {
+			return true
+		}
+		delete(covered, target)
+	}
+	return false
 }
